@@ -1,4 +1,5 @@
 create extension if not exists pgcrypto;
+create extension if not exists pg_cron;
 
 create or replace function public.is_portfolio_admin() returns boolean
 language sql stable set search_path = '' as $$
@@ -164,3 +165,15 @@ insert into public.taxonomies(taxonomy_type,name,slug) values
 ('CATEGORY','User Research','user-research'),
 ('CATEGORY','Product Strategy','product-strategy')
 on conflict(slug) do nothing;
+
+-- Publish scheduled content every minute inside Supabase Postgres (independent of Vercel Hobby cron limits).
+select cron.schedule(
+  'portfolio-cms-publish-due',
+  '* * * * *',
+  $$update public.contents
+    set publication_status = 'PUBLISHED',
+        published_at = coalesce(scheduled_at, now())
+    where publication_status = 'SCHEDULED'
+      and scheduled_at <= now()
+      and deleted_at is null;$$
+);
