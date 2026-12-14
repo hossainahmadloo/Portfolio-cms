@@ -64,3 +64,18 @@ export async function restoreRevision(form:FormData){
  await recordRevision(s,contentId,"RESTORE","بازیابی نسخه "+revision.revision_number,revision.id);
  revalidatePath("/");revalidatePath("/admin/"+contentId);redirect("/admin/"+contentId+"?saved=restored");
 }
+
+export async function attachMedia(form:FormData){
+ const s=await requireAdmin();const contentId=String(form.get("content_id")||"");const mediaId=String(form.get("media_id")||"");const usage=String(form.get("usage_type")||"BODY");
+ const {error}=await s.from("content_media").upsert({content_id:contentId,media_id:mediaId,usage_type:usage},{onConflict:"content_id,media_id,usage_type"});
+ if(error)redirect("/admin/"+contentId+"?error=media");await recordRevision(s,contentId,"MANUAL_SAVE","اتصال فایل رسانه");revalidatePath("/admin/"+contentId);redirect("/admin/"+contentId+"?saved=1");
+}
+export async function removeMedia(form:FormData){
+ const s=await requireAdmin();const id=String(form.get("media_id")||"");
+ const {data:links}=await s.from("content_media").select("content_id").eq("media_id",id).limit(1);
+ if(links?.length)redirect("/admin/media?error=inuse");
+ const {data:asset}=await s.from("media_assets").select("storage_path").eq("id",id).single();if(!asset)redirect("/admin/media?error=missing");
+ const {error:storageError}=await s.storage.from("portfolio-media").remove([asset.storage_path]);if(storageError)redirect("/admin/media?error=storage");
+ const {error}=await s.from("media_assets").update({deleted_at:new Date().toISOString()}).eq("id",id);if(error)redirect("/admin/media?error=database");
+ revalidatePath("/admin/media");redirect("/admin/media");
+}
