@@ -154,3 +154,13 @@ join (values
 on t.template_type=x.template_type
 where v.version_number='1.0'
 on conflict(template_version_id,section_key) do nothing;
+
+insert into public.taxonomies(taxonomy_type,name,slug) values
+('CATEGORY','AI Product Design','ai-product-design'),
+('CATEGORY','Cognitive UX','cognitive-ux'),
+('CATEGORY','Product Thinking','product-thinking'),
+('CATEGORY','AI Trust','ai-trust'),
+('CATEGORY','Design Systems','design-systems'),
+('CATEGORY','User Research','user-research'),
+('CATEGORY','Product Strategy','product-strategy')
+on conflict(slug) do nothing;
