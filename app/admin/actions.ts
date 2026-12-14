@@ -3,10 +3,10 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-const schema=z.object({title:z.string().min(1).max(180),internal_name:z.string().min(1).max(180),slug:z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),content_type:z.enum(["PROFILE","CASE_STUDY","PROJECT","AI_PRODUCT","ARTICLE","RESOURCE"]),publication_status:z.enum(["DRAFT","REVIEW","SCHEDULED","PUBLISHED","ARCHIVED"]),excerpt:z.string().optional(),description:z.string().optional(),scheduled_at:z.string().optional(),template_version_id:z.preprocess(v=>v===""?null:v,z.string().uuid().nullable().optional())});
+const schema=z.object({title:z.string().min(1).max(180),internal_name:z.string().min(1).max(180),slug:z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),content_type:z.enum(["PROFILE","CASE_STUDY","PROJECT","AI_PRODUCT","ARTICLE","RESOURCE"]),publication_status:z.enum(["DRAFT","REVIEW","SCHEDULED","PUBLISHED","ARCHIVED"]),excerpt:z.string().optional(),description:z.string().optional(),seo_title:z.string().optional(),seo_description:z.string().optional(),scheduled_at:z.string().optional(),template_version_id:z.preprocess(v=>v===""?null:v,z.string().uuid().nullable().optional())});
 async function requireAdmin(){const s=await createClient();const {data:{claims}}=await s.auth.getClaims();if(!claims||claims.app_metadata?.role!=="admin")redirect("/login");return s;}
 export async function saveContent(form:FormData){const s=await requireAdmin();const parsed=schema.safeParse(Object.fromEntries(form.entries()));if(!parsed.success)redirect("/admin?error=validation");const v=parsed.data;if(v.publication_status==="SCHEDULED"&&!v.scheduled_at)redirect("/admin?error=schedule");const id=String(form.get("id")||"");const payload={...v,template_version_id:v.template_version_id||null,excerpt:v.excerpt||null,description:v.description||null,scheduled_at:v.publication_status==="SCHEDULED"?(v.scheduled_at?new Date(v.scheduled_at).toISOString():null):null,published_at:v.publication_status==="PUBLISHED"?new Date().toISOString():null};const result=id?await s.from("contents").update(payload).eq("id",id).select("id").single():await s.from("contents").insert(payload).select("id").single();if(result.error)redirect("/admin?error=save"); if(!id && payload.template_version_id){const {data:defs}=await s.from("template_section_definitions").select("*").eq("template_version_id",payload.template_version_id).order("default_order");if(defs?.length){const {error:sectionError}=await s.from("content_sections").insert(defs.map(d=>({content_id:result.data.id,section_key:d.section_key,section_type:d.section_type,title:d.default_title,sort_order:d.default_order,is_required:d.is_required,is_visible:d.default_visible,source_definition_id:d.id,content_data:{}})));if(sectionError)redirect("/admin?error=sections");}}
- const snapshot={...payload,id:result.data.id};const {data:rev}=await s.from("content_revisions").select("revision_number").eq("content_id",result.data.id).order("revision_number",{ascending:false}).limit(1).maybeSingle();await s.from("content_revisions").insert({content_id:result.data.id,revision_number:(rev?.revision_number??0)+1,revision_type:payload.publication_status==="PUBLISHED"?"PUBLISH":"MANUAL_SAVE",snapshot,change_summary:"ذخیره از پنل مدیریت"});
+ await recordRevision(s,result.data.id,payload.publication_status==="PUBLISHED"?"PUBLISH":"MANUAL_SAVE","ذخیره از پنل مدیریت");
  revalidatePath("/");revalidatePath("/admin");redirect("/admin/"+result.data.id+"?saved=1");}
 export async function softDelete(form:FormData){const s=await requireAdmin();const id=String(form.get("id")||"");const {error}=await s.from("contents").update({deleted_at:new Date().toISOString()}).eq("id",id);if(error)redirect("/admin?error=delete");revalidatePath("/admin");redirect("/admin");}
 export async function signOut(){const s=await createClient();await s.auth.signOut();redirect("/login");}
@@ -21,7 +21,7 @@ export async function saveSection(form:FormData){
  const payload={content_id:contentId,section_key:String(form.get("section_key")||"section-"+Date.now()),section_type:sectionType,title:String(form.get("title")||""),content_data:contentData,sort_order:Number(form.get("sort_order")||0),is_visible:form.get("is_visible")==="on"};
  const result=sectionId?await s.from("content_sections").update(payload).eq("id",sectionId).select("id").single():await s.from("content_sections").insert(payload).select("id").single();
  if(result.error)redirect("/admin/"+contentId+"?error=section");
- revalidatePath("/"+contentId);redirect("/admin/"+contentId+"?saved=1");
+ await recordRevision(s,contentId,"MANUAL_SAVE","ویرایش سکشن");revalidatePath("/"+contentId);redirect("/admin/"+contentId+"?saved=1");
 }
 export async function removeSection(form:FormData){
  const s=await requireAdmin();const id=String(form.get("section_id")||"");const contentId=String(form.get("content_id")||"");
@@ -29,7 +29,7 @@ export async function removeSection(form:FormData){
  if(data?.is_required)redirect("/admin/"+contentId+"?error=required");
  const {error}=await s.from("content_sections").delete().eq("id",id);
  if(error)redirect("/admin/"+contentId+"?error=section-delete");
- revalidatePath("/admin/"+contentId);redirect("/admin/"+contentId);
+ await recordRevision(s,contentId,"MANUAL_SAVE","حذف سکشن");revalidatePath("/admin/"+contentId);redirect("/admin/"+contentId);
 }
 export async function saveBlock(form:FormData){
  const s=await requireAdmin();const sectionId=String(form.get("section_id")||"");const contentId=String(form.get("content_id")||"");
@@ -37,5 +37,30 @@ export async function saveBlock(form:FormData){
  const {data:last}=await s.from("content_blocks").select("sort_order").eq("section_id",sectionId).order("sort_order",{ascending:false}).limit(1).maybeSingle();
  const {error}=await s.from("content_blocks").insert({section_id:sectionId,block_type:type,block_data:{text},sort_order:(last?.sort_order??0)+1});
  if(error)redirect("/admin/"+contentId+"?error=block");
- revalidatePath("/admin/"+contentId);redirect("/admin/"+contentId+"?saved=1");
+ await recordRevision(s,contentId,"MANUAL_SAVE","افزودن بلوک");revalidatePath("/admin/"+contentId);redirect("/admin/"+contentId+"?saved=1");
+}
+
+async function recordRevision(s:any,contentId:string,type:"MANUAL_SAVE"|"PUBLISH"|"RESTORE"|"ARCHIVE",summary:string,basedOn?:string){
+ const {data:content}=await s.from("contents").select("*").eq("id",contentId).single();
+ const {data:sections}=await s.from("content_sections").select("*,content_blocks(*)").eq("content_id",contentId).order("sort_order");
+ const {data:last}=await s.from("content_revisions").select("revision_number").eq("content_id",contentId).order("revision_number",{ascending:false}).limit(1).maybeSingle();
+ await s.from("content_revisions").insert({content_id:contentId,revision_number:(last?.revision_number??0)+1,revision_type:type,snapshot:{content,sections:sections??[]},change_summary:summary,based_on_revision_id:basedOn??null});
+}
+export async function removeBlock(form:FormData){
+ const s=await requireAdmin();const id=String(form.get("block_id")||"");const contentId=String(form.get("content_id")||"");
+ const {error}=await s.from("content_blocks").delete().eq("id",id);if(error)redirect("/admin/"+contentId+"?error=block-delete");
+ await recordRevision(s,contentId,"MANUAL_SAVE","حذف بلوک");revalidatePath("/admin/"+contentId);redirect("/admin/"+contentId);
+}
+export async function restoreRevision(form:FormData){
+ const s=await requireAdmin();const revisionId=String(form.get("revision_id")||"");const contentId=String(form.get("content_id")||"");
+ const {data:revision}=await s.from("content_revisions").select("*").eq("id",revisionId).eq("content_id",contentId).single();
+ if(!revision)redirect("/admin/"+contentId+"/revisions?error=missing");
+ const snapshot=revision.snapshot as any;const c=snapshot?.content;
+ if(!c)redirect("/admin/"+contentId+"/revisions?error=legacy");
+ const {error:updateError}=await s.from("contents").update({title:c.title,internal_name:c.internal_name,slug:c.slug,subtitle:c.subtitle,description:c.description,excerpt:c.excerpt,seo_title:c.seo_title,seo_description:c.seo_description,content_type:c.content_type,publication_status:c.publication_status,scheduled_at:c.scheduled_at,published_at:c.published_at,template_version_id:c.template_version_id}).eq("id",contentId);
+ if(updateError)redirect("/admin/"+contentId+"/revisions?error=restore");
+ await s.from("content_sections").delete().eq("content_id",contentId);
+ for(const section of snapshot.sections??[]){const {data:newSection,error:sectionError}=await s.from("content_sections").insert({content_id:contentId,section_key:section.section_key,section_type:section.section_type,title:section.title,content_data:section.content_data,sort_order:section.sort_order,is_visible:section.is_visible,is_required:section.is_required,source_definition_id:section.source_definition_id}).select("id").single();if(sectionError||!newSection)redirect("/admin/"+contentId+"/revisions?error=restore-sections");const blocks=section.content_blocks??[];if(blocks.length){const {error:blockError}=await s.from("content_blocks").insert(blocks.map((b:any)=>({section_id:newSection.id,block_type:b.block_type,block_data:b.block_data,sort_order:b.sort_order})));if(blockError)redirect("/admin/"+contentId+"/revisions?error=restore-blocks");}}
+ await recordRevision(s,contentId,"RESTORE","بازیابی نسخه "+revision.revision_number,revision.id);
+ revalidatePath("/");revalidatePath("/admin/"+contentId);redirect("/admin/"+contentId+"?saved=restored");
 }
