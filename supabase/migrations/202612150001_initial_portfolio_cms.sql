@@ -88,7 +88,7 @@ create policy "public site settings" on public.site_settings for select to anon,
 create policy "admin site settings" on public.site_settings for all to authenticated using(public.is_portfolio_admin()) with check(public.is_portfolio_admin());
 
 grant usage on schema public to anon,authenticated;
-grant select on all tables in schema public to anon,authenticated;
+grant select on public.contents,public.content_sections,public.content_blocks,public.templates,public.template_versions,public.template_section_definitions,public.taxonomies,public.content_taxonomies,public.content_relations,public.media_assets,public.content_media,public.site_settings to anon,authenticated;\ngrant select,insert,update,delete on public.content_revisions to authenticated;
 grant insert,update,delete on public.contents,public.content_sections,public.content_blocks,public.templates,public.template_versions,public.template_section_definitions,public.content_revisions,public.taxonomies,public.content_taxonomies,public.content_relations,public.media_assets,public.content_media,public.site_settings to authenticated;
 
 insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types) values('portfolio-media','portfolio-media',true,20971520,array['image/jpeg','image/png','image/webp','image/svg+xml','application/pdf']) on conflict(id) do update set public=true,file_size_limit=excluded.file_size_limit,allowed_mime_types=excluded.allowed_mime_types;
