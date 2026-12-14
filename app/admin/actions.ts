@@ -5,39 +5,40 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 const schema=z.object({title:z.string().min(1).max(180),internal_name:z.string().min(1).max(180),slug:z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),content_type:z.enum(["PROFILE","CASE_STUDY","PROJECT","AI_PRODUCT","ARTICLE","RESOURCE"]),publication_status:z.enum(["DRAFT","REVIEW","SCHEDULED","PUBLISHED","ARCHIVED"]),excerpt:z.string().optional(),description:z.string().optional(),seo_title:z.string().optional(),seo_description:z.string().optional(),scheduled_at:z.string().optional(),template_version_id:z.preprocess(v=>v===""?null:v,z.string().uuid().nullable().optional())});
 async function requireAdmin(){const s=await createClient();const {data}=await s.auth.getClaims();const claims=data?.claims;if(!claims||claims.app_metadata?.role!=="admin")redirect("/login");return s;}
+async function contentEditorPath(s:any,id:string){const {data}=await s.from("contents").select("content_type").eq("id",id).maybeSingle();return data?.content_type==="ARTICLE"?"/admin/articles/"+id:data?.content_type==="CASE_STUDY"?"/admin/case-studies/"+id:"/admin/"+id;}
 export async function saveContent(form:FormData){const s=await requireAdmin();const parsed=schema.safeParse(Object.fromEntries(form.entries()));if(!parsed.success)redirect("/admin?error=validation");const v=parsed.data;if(v.publication_status==="SCHEDULED"&&!v.scheduled_at)redirect("/admin?error=schedule");const id=String(form.get("id")||"");const payload={...v,...(v.template_version_id!==undefined?{template_version_id:v.template_version_id||null}:{}),excerpt:v.excerpt||null,description:v.description||null,scheduled_at:v.publication_status==="SCHEDULED"?(v.scheduled_at?new Date(v.scheduled_at).toISOString():null):null,published_at:v.publication_status==="PUBLISHED"?new Date().toISOString():null};let previousPublishedAt:string|null=null;if(id){const {data:previous}=await s.from("contents").select("published_at").eq("id",id).single();previousPublishedAt=previous?.published_at??null;}const result=id?await s.from("contents").update({...payload,published_at:payload.publication_status==="PUBLISHED"?(previousPublishedAt??new Date().toISOString()):null}).eq("id",id).select("id").single():await s.from("contents").insert(payload).select("id").single();if(result.error)redirect("/admin?error=save"); if(!id && payload.template_version_id){const {data:defs}=await s.from("template_section_definitions").select("*").eq("template_version_id",payload.template_version_id).order("default_order");if(defs?.length){const {error:sectionError}=await s.from("content_sections").insert(defs.map(d=>({content_id:result.data.id,section_key:d.section_key,section_type:d.section_type,title:d.default_title,sort_order:d.default_order,is_required:d.is_required,is_visible:d.default_visible,source_definition_id:d.id,content_data:{}})));if(sectionError)redirect("/admin?error=sections");}}
  await recordRevision(s,result.data.id,payload.publication_status==="PUBLISHED"?"PUBLISH":"MANUAL_SAVE","ذخیره از پنل مدیریت");
- revalidatePath("/");revalidatePath("/admin");redirect("/admin/"+result.data.id+"?saved=1");}
+ revalidatePath("/");revalidatePath("/admin");const editorPath=v.content_type==="ARTICLE"?"/admin/articles/"+result.data.id:v.content_type==="CASE_STUDY"?"/admin/case-studies/"+result.data.id:"/admin/"+result.data.id;revalidatePath(editorPath);redirect(editorPath+"?saved=1");}
 export async function softDelete(form:FormData){const s=await requireAdmin();const id=String(form.get("id")||"");const {error}=await s.from("contents").update({deleted_at:new Date().toISOString()}).eq("id",id);if(error)redirect("/admin?error=delete");revalidatePath("/admin");redirect("/admin");}
 export async function signOut(){const s=await createClient();await s.auth.signOut();redirect("/login");}
 
 export async function saveSection(form:FormData){
  const s=await requireAdmin();
- const contentId=String(form.get("content_id")||"");
+ const contentId=String(form.get("content_id")||"");const path=await contentEditorPath(s,contentId);
  const sectionId=String(form.get("section_id")||"");
  const sectionType=String(form.get("section_type")||"TEXT");
  let contentData:Record<string,unknown>={};
- try{contentData=JSON.parse(String(form.get("content_json")||"{}"));}catch{redirect("/admin/"+contentId+"?error=json");}
+ try{contentData=JSON.parse(String(form.get("content_json")||"{}"));}catch{redirect(path+"?error=json");}
  const payload={content_id:contentId,section_key:String(form.get("section_key")||"section-"+Date.now()),section_type:sectionType,title:String(form.get("title")||""),content_data:contentData,sort_order:Number(form.get("sort_order")||0),is_visible:form.get("is_visible")==="on"};
  const result=sectionId?await s.from("content_sections").update(payload).eq("id",sectionId).select("id").single():await s.from("content_sections").insert(payload).select("id").single();
- if(result.error)redirect("/admin/"+contentId+"?error=section");
- await recordRevision(s,contentId,"MANUAL_SAVE","ویرایش سکشن");revalidatePath("/"+contentId);redirect("/admin/"+contentId+"?saved=1");
+ if(result.error)redirect(path+"?error=section");
+ await recordRevision(s,contentId,"MANUAL_SAVE","ویرایش سکشن");revalidatePath(path);redirect(path+"?saved=1");
 }
 export async function removeSection(form:FormData){
- const s=await requireAdmin();const id=String(form.get("section_id")||"");const contentId=String(form.get("content_id")||"");
+ const s=await requireAdmin();const id=String(form.get("section_id")||"");const contentId=String(form.get("content_id")||"");const path=await contentEditorPath(s,contentId);
  const {data}=await s.from("content_sections").select("is_required").eq("id",id).single();
- if(data?.is_required)redirect("/admin/"+contentId+"?error=required");
+ if(data?.is_required)redirect(path+"?error=required");
  const {error}=await s.from("content_sections").delete().eq("id",id);
- if(error)redirect("/admin/"+contentId+"?error=section-delete");
- await recordRevision(s,contentId,"MANUAL_SAVE","حذف سکشن");revalidatePath("/admin/"+contentId);redirect("/admin/"+contentId);
+ if(error)redirect(path+"?error=section-delete");
+ await recordRevision(s,contentId,"MANUAL_SAVE","حذف سکشن");revalidatePath(path);redirect(path);
 }
 export async function saveBlock(form:FormData){
- const s=await requireAdmin();const sectionId=String(form.get("section_id")||"");const contentId=String(form.get("content_id")||"");
- const type=String(form.get("block_type")||"PARAGRAPH");let blockData:Record<string,unknown>={text:String(form.get("text")||"")};try{const raw=String(form.get("block_json")||"");if(raw)blockData=JSON.parse(raw);}catch{redirect("/admin/"+contentId+"?error=block-json");}
+ const s=await requireAdmin();const sectionId=String(form.get("section_id")||"");const contentId=String(form.get("content_id")||"");const path=await contentEditorPath(s,contentId);
+ const type=String(form.get("block_type")||"PARAGRAPH");let blockData:Record<string,unknown>={text:String(form.get("text")||"")};try{const raw=String(form.get("block_json")||"");if(raw)blockData=JSON.parse(raw);}catch{redirect(path+"?error=block-json");}
  const {data:last}=await s.from("content_blocks").select("sort_order").eq("section_id",sectionId).order("sort_order",{ascending:false}).limit(1).maybeSingle();
  const {error}=await s.from("content_blocks").insert({section_id:sectionId,block_type:type,block_data:blockData,sort_order:Number(form.get("sort_order")||((last?.sort_order??0)+1))});
- if(error)redirect("/admin/"+contentId+"?error=block");
- await recordRevision(s,contentId,"MANUAL_SAVE","افزودن بلوک");revalidatePath("/admin/"+contentId);redirect("/admin/"+contentId+"?saved=1");
+ if(error)redirect(path+"?error=block");
+ await recordRevision(s,contentId,"MANUAL_SAVE","افزودن بلوک");revalidatePath(path);redirect(path+"?saved=1");
 }
 
 async function recordRevision(s:any,contentId:string,type:"MANUAL_SAVE"|"PUBLISH"|"RESTORE"|"ARCHIVE",summary:string,basedOn?:string){
@@ -47,9 +48,9 @@ async function recordRevision(s:any,contentId:string,type:"MANUAL_SAVE"|"PUBLISH
  await s.from("content_revisions").insert({content_id:contentId,revision_number:(last?.revision_number??0)+1,revision_type:type,snapshot:{content,sections:sections??[]},change_summary:summary,based_on_revision_id:basedOn??null});
 }
 export async function removeBlock(form:FormData){
- const s=await requireAdmin();const id=String(form.get("block_id")||"");const contentId=String(form.get("content_id")||"");
- const {error}=await s.from("content_blocks").delete().eq("id",id);if(error)redirect("/admin/"+contentId+"?error=block-delete");
- await recordRevision(s,contentId,"MANUAL_SAVE","حذف بلوک");revalidatePath("/admin/"+contentId);redirect("/admin/"+contentId);
+ const s=await requireAdmin();const id=String(form.get("block_id")||"");const contentId=String(form.get("content_id")||"");const path=await contentEditorPath(s,contentId);
+ const {error}=await s.from("content_blocks").delete().eq("id",id);if(error)redirect(path+"?error=block-delete");
+ await recordRevision(s,contentId,"MANUAL_SAVE","حذف بلوک");revalidatePath(path);redirect(path);
 }
 export async function restoreRevision(form:FormData){
  const s=await requireAdmin();const revisionId=String(form.get("revision_id")||"");const contentId=String(form.get("content_id")||"");

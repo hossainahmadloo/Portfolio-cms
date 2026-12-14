@@ -14,13 +14,21 @@
 - Vercel for application deployment.
 - Every structural content change must be reviewed across Content Model, database, CMS, and public rendering; preserve existing content.
 
+## Latest workflow update — separate Case Study and Article paths
+- Dashboard is now a two-path entry point: Case Study and Article.
+- Dedicated list, create and edit URLs exist for both content types.
+- Both paths share the same RTL visual shell and design tokens while retaining different content workflows.
+- The main dashboard and create entry no longer expose Project, AI Product or Resource as primary workflows; existing records are preserved.
+- See `docs/content-workflows-architecture.md` for the decision and route map; `docs/prd-v1.2-fa-workflow-addendum.md` and `docs/content-modeling-v1.2-workflow-addendum.md` record the corresponding PRD and data-model deltas.
+- `docs/rag-content-indexing-addendum.md` records the required retrieval/indexing impact. No live RAG ingestion pipeline was verified or changed.
+
 ## Implemented in the current branch
 - Core tables: contents, sections, blocks, templates, template versions, template section definitions, revisions, taxonomies, relations, media assets, content-media references and site settings.
 - Seeded 4 template types, 4 initial versions, 37 section definitions and 7 portfolio categories.
 - RLS policies on all CMS tables. Public read access is restricted to published, non-deleted content; admin writes require app_metadata.role = admin.
 - Admin login/logout and protected admin routes.
-- Content dashboard with search and status/type filters.
-- Content create/edit/soft-delete and states Draft, Review, Scheduled, Published and Archived.
+- Content dashboard with separate Case Study and Article entry points; dedicated lists are available for both types.
+- Content create/edit/soft-delete and states Draft, Review, Scheduled, Published and Archived. Case Study and Article now have separate create and edit routes.
 - Template selection and initial section creation from template definitions.
 - Section and block create/edit/delete, JSON payloads and manual ordering.
 - Draft preview, public rendering for published content, SEO fields.
@@ -30,15 +38,15 @@
 - Supabase pg_cron publishes due scheduled records once per minute.
 
 ## Important implementation gaps (not yet production-complete)
-- Rich text toolbar and Medium-like editing experience (headings, bold/italic, inline links, image captions, embed authoring).
+- Rich text toolbar and Medium-like editing experience (headings, bold/italic, inline links, image captions, embed authoring); the current article editor still relies on the generic JSON block editor.
 - Drag-and-drop section/block ordering; current ordering is numeric.
 - Autosave with debounce and clear save state.
 - Dedicated template version management UI and controlled version migration workflow.
 - Strong transactional restore (current restore action is multi-step and should be moved into a database transaction/RPC).
-- Complete public renderers for every block type and project-specific content data.
+- Dedicated Case Study and Article editor fields (role, team, duration, industry, evidence summary; author, reading time, featured flag) and complete public renderers for every block type.
 - Full media preview, metadata editing, organization and gallery authoring.
 - Automated tests for RLS, authorization, content lifecycle, migrations, scheduled publishing, restore and public rendering.
-- Update the canonical PRD and Content Modeling Project documents to reflect the implementation and open gaps.
+- Synchronize the canonical PRD and Content Modeling documents with the approved two-path workflow decision and keep their target requirements separate from verified implementation.
 
 ## Validation performed
 - Supabase migration initial_portfolio_cms applied successfully.
