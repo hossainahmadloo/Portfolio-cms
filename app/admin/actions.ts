@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { randomUUID } from "crypto";
 import { createClient } from "@/lib/supabase/server";
 const schema=z.object({title:z.string().min(1).max(180),internal_name:z.string().min(1).max(180),slug:z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),content_type:z.enum(["PROFILE","CASE_STUDY","PROJECT","AI_PRODUCT","ARTICLE","RESOURCE"]),publication_status:z.enum(["DRAFT","REVIEW","SCHEDULED","PUBLISHED","ARCHIVED"]),excerpt:z.string().optional(),description:z.string().optional(),seo_title:z.string().optional(),seo_description:z.string().optional(),scheduled_at:z.string().optional(),template_version_id:z.preprocess(v=>v===""?null:v,z.string().uuid().nullable().optional())});
 async function requireAdmin(){const s=await createClient();const {data}=await s.auth.getClaims();const claims=data?.claims;if(!claims||claims.app_metadata?.role!=="admin")redirect("/login");return s;}
@@ -9,7 +10,39 @@ async function contentEditorPath(s:any,id:string){const {data}=await s.from("con
 export async function saveContent(form:FormData){const s=await requireAdmin();const parsed=schema.safeParse(Object.fromEntries(form.entries()));if(!parsed.success)redirect("/admin?error=validation");const v=parsed.data;if(v.publication_status==="SCHEDULED"&&!v.scheduled_at)redirect("/admin?error=schedule");const id=String(form.get("id")||"");const payload={...v,...(v.template_version_id!==undefined?{template_version_id:v.template_version_id||null}:{}),excerpt:v.excerpt||null,description:v.description||null,scheduled_at:v.publication_status==="SCHEDULED"?(v.scheduled_at?new Date(v.scheduled_at).toISOString():null):null,published_at:v.publication_status==="PUBLISHED"?new Date().toISOString():null};let previousPublishedAt:string|null=null;if(id){const {data:previous}=await s.from("contents").select("published_at").eq("id",id).single();previousPublishedAt=previous?.published_at??null;}const result=id?await s.from("contents").update({...payload,published_at:payload.publication_status==="PUBLISHED"?(previousPublishedAt??new Date().toISOString()):null}).eq("id",id).select("id").single():await s.from("contents").insert(payload).select("id").single();if(result.error)redirect("/admin?error=save"); if(!id && payload.template_version_id){const {data:defs}=await s.from("template_section_definitions").select("*").eq("template_version_id",payload.template_version_id).order("default_order");if(defs?.length){const {error:sectionError}=await s.from("content_sections").insert(defs.map(d=>({content_id:result.data.id,section_key:d.section_key,section_type:d.section_type,title:d.default_title,sort_order:d.default_order,is_required:d.is_required,is_visible:d.default_visible,source_definition_id:d.id,content_data:{}})));if(sectionError)redirect("/admin?error=sections");}}
  await recordRevision(s,result.data.id,payload.publication_status==="PUBLISHED"?"PUBLISH":"MANUAL_SAVE","ذخیره از پنل مدیریت");
  revalidatePath("/");revalidatePath("/admin");const editorPath=v.content_type==="ARTICLE"?"/admin/articles/"+result.data.id:v.content_type==="CASE_STUDY"?"/admin/case-studies/"+result.data.id:"/admin/"+result.data.id;revalidatePath(editorPath);redirect(editorPath+"?saved=1");}
-export async function softDelete(form:FormData){const s=await requireAdmin();const id=String(form.get("id")||"");const {error}=await s.from("contents").update({deleted_at:new Date().toISOString()}).eq("id",id);if(error)redirect("/admin?error=delete");revalidatePath("/admin");redirect("/admin");}
+const persianSlugMap:Record<string,string>={"ا":"a","آ":"a","ب":"b","پ":"p","ت":"t","ث":"s","ج":"j","چ":"ch","ح":"h","خ":"kh","د":"d","ذ":"z","ر":"r","ز":"z","ژ":"zh","س":"s","ش":"sh","ص":"s","ض":"z","ط":"t","ظ":"z","ع":"a","غ":"gh","ف":"f","ق":"gh","ک":"k","گ":"g","ل":"l","م":"m","ن":"n","و":"v","ه":"h","ی":"y","ئ":"y","ء":"","ؤ":"o","ة":"h"};
+function makeSlug(title:string,id:string){const transliterated=Array.from(title.toLowerCase()).map(ch=>persianSlugMap[ch]??ch).join("");const base=transliterated.normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,90);return (base||"content")+"-"+id.slice(0,6);}
+async function seedTemplateSections(s:any,contentId:string,templateVersionId:string){const {data:defs,error}=await s.from("template_section_definitions").select("*").eq("template_version_id",templateVersionId).order("default_order");if(error)throw error;if(defs?.length){const {error:insertError}=await s.from("content_sections").insert(defs.map((d:any)=>({content_id:contentId,section_key:d.section_key,section_type:d.section_type,title:d.default_title,sort_order:d.default_order,is_required:d.is_required,is_visible:d.default_visible,source_definition_id:d.id,content_data:{}})));if(insertError)throw insertError;}}
+export async function createDraftFromStart(form:FormData){
+ const s=await requireAdmin();const title=String(form.get("title")||"").trim();const description=String(form.get("description")||"").trim();const type=String(form.get("content_type")||"");
+ if(!title||title.length>180||!description||description.length>600||!["ARTICLE","CASE_STUDY"].includes(type))redirect("/admin?error=validation");
+ const id=randomUUID();const slug=makeSlug(title,id);let templateVersionId:string|null=null;
+ if(type==="ARTICLE"){
+  const {data:template}=await s.from("templates").select("id").eq("template_type","ARTICLE").maybeSingle();
+  if(template){const {data:version}=await s.from("template_versions").select("id").eq("template_id",template.id).eq("is_active",true).maybeSingle();templateVersionId=version?.id??null;}
+ }
+ const {error}=await s.from("contents").insert({id,title,internal_name:title,slug,description,excerpt:description,content_type:type,publication_status:"DRAFT",template_version_id:templateVersionId});
+ if(error)redirect("/admin?error=create");
+ if(templateVersionId){try{await seedTemplateSections(s,id,templateVersionId);}catch{redirect("/admin?error=sections");}}
+ await recordRevision(s,id,"MANUAL_SAVE","ایجاد پیش‌نویس");
+ revalidatePath("/admin");revalidatePath(type==="ARTICLE"?"/admin/articles":"/admin/case-studies");
+ if(type==="CASE_STUDY")redirect("/admin/case-studies/"+id+"/template");
+ redirect("/admin/articles/"+id+"?saved=1");
+}
+export async function applyCaseStudyTemplate(form:FormData){
+ const s=await requireAdmin();const contentId=String(form.get("content_id")||"");const templateVersionId=String(form.get("template_version_id")||"");
+ const {data:content}=await s.from("contents").select("id,content_type").eq("id",contentId).eq("content_type","CASE_STUDY").is("deleted_at",null).maybeSingle();
+ if(!content)redirect("/admin/case-studies?error=missing");
+ const {data:version}=await s.from("template_versions").select("id,templates!inner(template_type)").eq("id",templateVersionId).eq("is_active",true).maybeSingle();
+ const templateType=(version?.templates as any)?.template_type;
+ if(!version||!["PRODUCT_DESIGN","AI_PRODUCT_DESIGN","PRODUCT_STRATEGY"].includes(templateType))redirect("/admin/case-studies/"+contentId+"/template?error=template");
+ const {error:updateError}=await s.from("contents").update({template_version_id:templateVersionId}).eq("id",contentId);
+ if(updateError)redirect("/admin/case-studies/"+contentId+"/template?error=save");
+ try{await seedTemplateSections(s,contentId,templateVersionId);}catch{redirect("/admin/case-studies/"+contentId+"/template?error=sections");}
+ await recordRevision(s,contentId,"MANUAL_SAVE","انتخاب تمپلیت کیس‌استادی");
+ revalidatePath("/admin/case-studies");redirect("/admin/case-studies/"+contentId+"?saved=1");
+}
+\nexport async function softDelete(form:FormData){const s=await requireAdmin();const id=String(form.get("id")||"");const {error}=await s.from("contents").update({deleted_at:new Date().toISOString()}).eq("id",id);if(error)redirect("/admin?error=delete");revalidatePath("/admin");redirect("/admin");}
 export async function signOut(){const s=await createClient();await s.auth.signOut();redirect("/login");}
 
 export async function saveSection(form:FormData){
