@@ -19,7 +19,8 @@
 - Dedicated list, create and edit URLs exist for both content types.
 - Both paths share the same RTL visual shell and design tokens while retaining different content workflows.
 - The main dashboard and create entry no longer expose Project, AI Product or Resource as primary workflows; existing records are preserved.
-- See `docs/content-workflows-architecture.md` for the decision, route map, data boundaries and remaining gaps.
+- See `docs/content-workflows-architecture.md` for the decision and route map; `docs/prd-v1.2-fa-workflow-addendum.md` and `docs/content-modeling-v1.2-workflow-addendum.md` record the corresponding PRD and data-model deltas.
+- `docs/rag-content-indexing-addendum.md` records the required retrieval/indexing impact. No live RAG ingestion pipeline was verified or changed.
 
 ## Implemented in the current branch
 - Core tables: contents, sections, blocks, templates, template versions, template section definitions, revisions, taxonomies, relations, media assets, content-media references and site settings.
