@@ -42,7 +42,7 @@ export async function applyCaseStudyTemplate(form:FormData){
  await recordRevision(s,contentId,"MANUAL_SAVE","انتخاب تمپلیت کیس‌استادی");
  revalidatePath("/admin/case-studies");redirect("/admin/case-studies/"+contentId+"?saved=1");
 }
-\nexport async function softDelete(form:FormData){const s=await requireAdmin();const id=String(form.get("id")||"");const {error}=await s.from("contents").update({deleted_at:new Date().toISOString()}).eq("id",id);if(error)redirect("/admin?error=delete");revalidatePath("/admin");redirect("/admin");}
+export async function softDelete(form:FormData){const s=await requireAdmin();const id=String(form.get("id")||"");const {error}=await s.from("contents").update({deleted_at:new Date().toISOString()}).eq("id",id);if(error)redirect("/admin?error=delete");revalidatePath("/admin");redirect("/admin");}
 export async function signOut(){const s=await createClient();await s.auth.signOut();redirect("/login");}
 
 export async function saveSection(form:FormData){
