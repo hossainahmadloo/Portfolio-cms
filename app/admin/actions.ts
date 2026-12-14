@@ -1,0 +1,12 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { createClient } from "@/lib/supabase/server";
+const schema=z.object({title:z.string().min(1).max(180),internal_name:z.string().min(1).max(180),slug:z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),content_type:z.enum(["PROFILE","CASE_STUDY","PROJECT","AI_PRODUCT","ARTICLE","RESOURCE"]),publication_status:z.enum(["DRAFT","REVIEW","SCHEDULED","PUBLISHED","ARCHIVED"]),excerpt:z.string().optional(),description:z.string().optional(),scheduled_at:z.string().optional()});
+async function requireAdmin(){const s=await createClient();const {data:{claims}}=await s.auth.getClaims();if(!claims||claims.app_metadata?.role!=="admin")redirect("/login");return s;}
+export async function saveContent(form:FormData){const s=await requireAdmin();const parsed=schema.safeParse(Object.fromEntries(form.entries()));if(!parsed.success)redirect("/admin?error=validation");const v=parsed.data;const id=String(form.get("id")||"");const payload={...v,excerpt:v.excerpt||null,description:v.description||null,scheduled_at:v.publication_status==="SCHEDULED"?(v.scheduled_at?new Date(v.scheduled_at).toISOString():null):null,published_at:v.publication_status==="PUBLISHED"?new Date().toISOString():null};const result=id?await s.from("contents").update(payload).eq("id",id).select("id").single():await s.from("contents").insert(payload).select("id").single();if(result.error)redirect("/admin?error=save");
+ const snapshot={...payload,id:result.data.id};const {data:rev}=await s.from("content_revisions").select("revision_number").eq("content_id",result.data.id).order("revision_number",{ascending:false}).limit(1).maybeSingle();await s.from("content_revisions").insert({content_id:result.data.id,revision_number:(rev?.revision_number??0)+1,revision_type:payload.publication_status==="PUBLISHED"?"PUBLISH":"MANUAL_SAVE",snapshot,change_summary:"ذخیره از پنل مدیریت"});
+ revalidatePath("/");revalidatePath("/admin");redirect("/admin/"+result.data.id+"?saved=1");}
+export async function softDelete(form:FormData){const s=await requireAdmin();const id=String(form.get("id")||"");const {error}=await s.from("contents").update({deleted_at:new Date().toISOString()}).eq("id",id);if(error)redirect("/admin?error=delete");revalidatePath("/admin");redirect("/admin");}
+export async function signOut(){const s=await createClient();await s.auth.signOut();redirect("/login");}
