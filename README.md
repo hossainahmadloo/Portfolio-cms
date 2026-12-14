@@ -35,4 +35,4 @@ The independent Vercel project `portfolio-cms` is connected to this repository. 
 This is a working foundation, not yet the complete final CMS: the editor does not yet have full rich-text toolbar behavior, drag-and-drop ordering, autosave, complete project-specific link/gallery authoring, or a dedicated template-version authoring workflow. These should be implemented against the maintained Content Model and PRD before production use.
 
 ## Security
-RLS is enabled on CMS tables. Public roles can read published content only. Admin writes require the verified Supabase JWT `app_metadata.role = admin`. The media bucket allows public reads and admin-only uploads/updates/deletes.
+RLS is enabled on CMS tables. Public roles can read published content only. Admin writes require the verified Supabase JWT `app_metadata.role = admin`. The media bucket is private. Admins can upload/read/update/delete; anonymous visitors can read only files linked to published content, using short-lived signed URLs.
