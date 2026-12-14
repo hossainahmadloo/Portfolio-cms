@@ -112,7 +112,7 @@ insert into public.template_section_definitions(template_version_id,section_key,
 select v.id,x.section_key,x.section_type,x.title,x.position,x.required,true,'{}'::jsonb
 from public.template_versions v
 join public.templates t on t.id=v.template_id
-cross join (values
+join (values
 ('PRODUCT_DESIGN','overview','TEXT','Project Overview',1,true),
 ('PRODUCT_DESIGN','background','RICH_TEXT','Background',2,true),
 ('PRODUCT_DESIGN','problem','RICH_TEXT','Problem Definition',3,true),
