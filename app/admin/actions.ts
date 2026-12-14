@@ -33,9 +33,9 @@ export async function removeSection(form:FormData){
 }
 export async function saveBlock(form:FormData){
  const s=await requireAdmin();const sectionId=String(form.get("section_id")||"");const contentId=String(form.get("content_id")||"");
- const type=String(form.get("block_type")||"PARAGRAPH");const text=String(form.get("text")||"");
+ const type=String(form.get("block_type")||"PARAGRAPH");let blockData:Record<string,unknown>={text:String(form.get("text")||"")};try{const raw=String(form.get("block_json")||"");if(raw)blockData=JSON.parse(raw);}catch{redirect("/admin/"+contentId+"?error=block-json");}
  const {data:last}=await s.from("content_blocks").select("sort_order").eq("section_id",sectionId).order("sort_order",{ascending:false}).limit(1).maybeSingle();
- const {error}=await s.from("content_blocks").insert({section_id:sectionId,block_type:type,block_data:{text},sort_order:(last?.sort_order??0)+1});
+ const {error}=await s.from("content_blocks").insert({section_id:sectionId,block_type:type,block_data:blockData,sort_order:Number(form.get("sort_order")||((last?.sort_order??0)+1))});
  if(error)redirect("/admin/"+contentId+"?error=block");
  await recordRevision(s,contentId,"MANUAL_SAVE","افزودن بلوک");revalidatePath("/admin/"+contentId);redirect("/admin/"+contentId+"?saved=1");
 }
