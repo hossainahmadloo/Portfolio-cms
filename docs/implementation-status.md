@@ -26,7 +26,7 @@
 - Draft preview, public rendering for published content, SEO fields.
 - Revision snapshots, history view, latest two snapshots and restore action.
 - Taxonomy management, content relations and reusable media attachments.
-- Supabase Storage upload, media search and guarded deletion.
+- Supabase Storage upload, media search and guarded deletion. The bucket is private; anonymous reads are allowed only for media linked to published content and are delivered through short-lived signed URLs.
 - Supabase pg_cron publishes due scheduled records once per minute.
 
 ## Important implementation gaps (not yet production-complete)
@@ -45,6 +45,7 @@
 - Confirmed 13 CMS tables exist.
 - Confirmed seed counts: 4 templates, 4 template versions, 37 section definitions, 7 taxonomies.
 - Confirmed active Supabase pg_cron job portfolio-cms-publish-due with schedule * * * * *.
+- Confirmed private storage bucket and policies for admin access plus published-content-linked public reads.
 - Vercel production build passed on an earlier commit in this branch. The latest commit must pass a fresh build before this implementation is considered validated.
 
 ## Release gate
