@@ -102,3 +102,55 @@ insert into public.templates(template_type,name,description) values
 ('AI_PRODUCT_DESIGN','AI Product Design Case Study','قالب مطالعه موردی طراحی محصول هوش مصنوعی'),
 ('PRODUCT_STRATEGY','Product Strategy Case Study','قالب مطالعه موردی استراتژی محصول'),
 ('ARTICLE','Article','قالب مقاله') on conflict(template_type) do nothing;
+
+insert into public.template_versions(template_id,version_number,schema_definition,is_active)
+select id,'1.0',jsonb_build_object('content_type',template_type,'version','1.0'),true
+from public.templates where template_type in('PRODUCT_DESIGN','AI_PRODUCT_DESIGN','PRODUCT_STRATEGY','ARTICLE')
+on conflict(template_id,version_number) do nothing;
+
+insert into public.template_section_definitions(template_version_id,section_key,section_type,default_title,default_order,is_required,default_visible,default_config)
+select v.id,x.section_key,x.section_type,x.title,x.position,x.required,true,'{}'::jsonb
+from public.template_versions v
+join public.templates t on t.id=v.template_id
+cross join (values
+('PRODUCT_DESIGN','overview','TEXT','Project Overview',1,true),
+('PRODUCT_DESIGN','background','RICH_TEXT','Background',2,true),
+('PRODUCT_DESIGN','problem','RICH_TEXT','Problem Definition',3,true),
+('PRODUCT_DESIGN','research','RICH_TEXT','User Research',4,false),
+('PRODUCT_DESIGN','insights','RICH_TEXT','User Insights',5,false),
+('PRODUCT_DESIGN','hypotheses','RICH_TEXT','Hypotheses',6,false),
+('PRODUCT_DESIGN','process','RICH_TEXT','Design Process',7,false),
+('PRODUCT_DESIGN','decisions','RICH_TEXT','Design Decisions',8,false),
+('PRODUCT_DESIGN','tradeoffs','RICH_TEXT','Constraints & Trade-offs',9,false),
+('PRODUCT_DESIGN','validation','RICH_TEXT','Validation',10,false),
+('PRODUCT_DESIGN','outcomes','RICH_TEXT','Outcomes',11,false),
+('PRODUCT_DESIGN','learnings','RICH_TEXT','Learnings',12,false),
+('AI_PRODUCT_DESIGN','overview','TEXT','Product Overview',1,true),
+('AI_PRODUCT_DESIGN','problem','RICH_TEXT','Problem Definition',2,true),
+('AI_PRODUCT_DESIGN','opportunity','RICH_TEXT','AI Opportunity',3,false),
+('AI_PRODUCT_DESIGN','user_needs','RICH_TEXT','User Needs',4,false),
+('AI_PRODUCT_DESIGN','capabilities','RICH_TEXT','AI Capabilities',5,false),
+('AI_PRODUCT_DESIGN','knowledge','RICH_TEXT','Knowledge Boundaries',6,false),
+('AI_PRODUCT_DESIGN','behavior','RICH_TEXT','AI Behavior Contract',7,false),
+('AI_PRODUCT_DESIGN','interaction','RICH_TEXT','Human-AI Interaction',8,false),
+('AI_PRODUCT_DESIGN','architecture','RICH_TEXT','Agent Architecture Overview',9,false),
+('AI_PRODUCT_DESIGN','trust','RICH_TEXT','Trust & Transparency',10,false),
+('AI_PRODUCT_DESIGN','evaluation','RICH_TEXT','Evaluation',11,false),
+('AI_PRODUCT_DESIGN','decisions','RICH_TEXT','Design Decisions',12,false),
+('AI_PRODUCT_DESIGN','outcomes','RICH_TEXT','Outcomes & Limitations',13,false),
+('PRODUCT_STRATEGY','business','RICH_TEXT','Business Context',1,true),
+('PRODUCT_STRATEGY','product','RICH_TEXT','Product Context',2,false),
+('PRODUCT_STRATEGY','problem','RICH_TEXT','Strategic Problem',3,true),
+('PRODUCT_STRATEGY','market','RICH_TEXT','Market & Competitive Analysis',4,false),
+('PRODUCT_STRATEGY','opportunity','RICH_TEXT','Opportunity Mapping',5,false),
+('PRODUCT_STRATEGY','hypotheses','RICH_TEXT','Product Hypotheses',6,false),
+('PRODUCT_STRATEGY','alternatives','RICH_TEXT','Strategic Alternatives',7,false),
+('PRODUCT_STRATEGY','framework','RICH_TEXT','Decision Framework',8,false),
+('PRODUCT_STRATEGY','roadmap','RICH_TEXT','Roadmap',9,false),
+('PRODUCT_STRATEGY','outcomes','RICH_TEXT','Expected Outcomes',10,false),
+('PRODUCT_STRATEGY','risks','RICH_TEXT','Risks & Constraints',11,false),
+('ARTICLE','body','RICH_TEXT','متن مقاله',1,true)
+) as x(template_type,section_key,section_type,title,position,required)
+on t.template_type=x.template_type
+where v.version_number='1.0'
+on conflict(template_version_id,section_key) do nothing;
