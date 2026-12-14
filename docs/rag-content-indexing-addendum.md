@@ -32,3 +32,12 @@ The dashboard split is not a destructive data migration. Existing Project, AI Pr
 ## Implementation status
 
 This repository change documents the required RAG behavior only. No active embedding pipeline, vector table, ingestion worker or re-index job was verified as part of this change. Do not report RAG as implemented until the ingestion, metadata filtering, deletion handling and retrieval tests exist.
+
+
+## Creation-flow impact
+
+This UX change does not introduce a new content entity or a new chunking model. Once a Draft is created, the RAG ingestion policy must continue to exclude it from public retrieval. After Case Study template selection, each instantiated section must carry the selected template/version context when indexed. Article creation uses the active Article template and its ordered body section. Updates to title, description, slug, template assignment, sections, blocks, taxonomy, publish state and soft deletion must remain eligible triggers for index refresh or removal according to access policy.
+
+The chip-based taxonomy UI changes only how selected taxonomy IDs are entered; it must not alter taxonomy IDs, relationships or the retrieval metadata contract.
+
+**Status remains documentation-only:** this addendum does not indicate that a live RAG ingestion or re-index pipeline exists.
