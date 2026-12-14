@@ -10,3 +10,32 @@ export async function saveContent(form:FormData){const s=await requireAdmin();co
  revalidatePath("/");revalidatePath("/admin");redirect("/admin/"+result.data.id+"?saved=1");}
 export async function softDelete(form:FormData){const s=await requireAdmin();const id=String(form.get("id")||"");const {error}=await s.from("contents").update({deleted_at:new Date().toISOString()}).eq("id",id);if(error)redirect("/admin?error=delete");revalidatePath("/admin");redirect("/admin");}
 export async function signOut(){const s=await createClient();await s.auth.signOut();redirect("/login");}
+
+export async function saveSection(form:FormData){
+ const s=await requireAdmin();
+ const contentId=String(form.get("content_id")||"");
+ const sectionId=String(form.get("section_id")||"");
+ const sectionType=String(form.get("section_type")||"TEXT");
+ let contentData:Record<string,unknown>={};
+ try{contentData=JSON.parse(String(form.get("content_json")||"{}"));}catch{redirect("/admin/"+contentId+"?error=json");}
+ const payload={content_id:contentId,section_key:String(form.get("section_key")||"section-"+Date.now()),section_type:sectionType,title:String(form.get("title")||""),content_data:contentData,sort_order:Number(form.get("sort_order")||0),is_visible:form.get("is_visible")==="on"};
+ const result=sectionId?await s.from("content_sections").update(payload).eq("id",sectionId).select("id").single():await s.from("content_sections").insert(payload).select("id").single();
+ if(result.error)redirect("/admin/"+contentId+"?error=section");
+ revalidatePath("/"+contentId);redirect("/admin/"+contentId+"?saved=1");
+}
+export async function removeSection(form:FormData){
+ const s=await requireAdmin();const id=String(form.get("section_id")||"");const contentId=String(form.get("content_id")||"");
+ const {data}=await s.from("content_sections").select("is_required").eq("id",id).single();
+ if(data?.is_required)redirect("/admin/"+contentId+"?error=required");
+ const {error}=await s.from("content_sections").delete().eq("id",id);
+ if(error)redirect("/admin/"+contentId+"?error=section-delete");
+ revalidatePath("/admin/"+contentId);redirect("/admin/"+contentId);
+}
+export async function saveBlock(form:FormData){
+ const s=await requireAdmin();const sectionId=String(form.get("section_id")||"");const contentId=String(form.get("content_id")||"");
+ const type=String(form.get("block_type")||"PARAGRAPH");const text=String(form.get("text")||"");
+ const {data:last}=await s.from("content_blocks").select("sort_order").eq("section_id",sectionId).order("sort_order",{ascending:false}).limit(1).maybeSingle();
+ const {error}=await s.from("content_blocks").insert({section_id:sectionId,block_type:type,block_data:{text},sort_order:(last?.sort_order??0)+1});
+ if(error)redirect("/admin/"+contentId+"?error=block");
+ revalidatePath("/admin/"+contentId);redirect("/admin/"+contentId+"?saved=1");
+}
