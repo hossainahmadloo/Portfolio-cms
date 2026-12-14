@@ -79,3 +79,25 @@ export async function removeMedia(form:FormData){
  const {error}=await s.from("media_assets").update({deleted_at:new Date().toISOString()}).eq("id",id);if(error)redirect("/admin/media?error=database");
  revalidatePath("/admin/media");redirect("/admin/media");
 }
+
+export async function addRelation(form:FormData){
+ const s=await requireAdmin();const source=String(form.get("content_id")||"");const target=String(form.get("target_content_id")||"");const type=String(form.get("relation_type")||"RELATED");
+ if(source===target)redirect("/admin/"+source+"?error=relation");
+ const {error}=await s.from("content_relations").upsert({source_content_id:source,target_content_id:target,relation_type:type},{onConflict:"source_content_id,target_content_id,relation_type"});
+ if(error)redirect("/admin/"+source+"?error=relation");await recordRevision(s,source,"MANUAL_SAVE","اتصال محتوای مرتبط");revalidatePath("/admin/"+source);redirect("/admin/"+source+"?saved=1");
+}
+export async function removeRelation(form:FormData){
+ const s=await requireAdmin();const id=String(form.get("relation_id")||"");const source=String(form.get("content_id")||"");
+ const {error}=await s.from("content_relations").delete().eq("id",id);if(error)redirect("/admin/"+source+"?error=relation-delete");await recordRevision(s,source,"MANUAL_SAVE","حذف ارتباط محتوا");revalidatePath("/admin/"+source);redirect("/admin/"+source);
+}
+export async function saveTaxonomies(form:FormData){
+ const s=await requireAdmin();const contentId=String(form.get("content_id")||"");const ids=form.getAll("taxonomy_ids").map(String).filter(Boolean);
+ const {error:delError}=await s.from("content_taxonomies").delete().eq("content_id",contentId);if(delError)redirect("/admin/"+contentId+"?error=taxonomy");
+ if(ids.length){const {error}=await s.from("content_taxonomies").insert(ids.map(taxonomy_id=>({content_id:contentId,taxonomy_id})));if(error)redirect("/admin/"+contentId+"?error=taxonomy");}
+ await recordRevision(s,contentId,"MANUAL_SAVE","به‌روزرسانی دسته‌بندی و برچسب");revalidatePath("/admin/"+contentId);redirect("/admin/"+contentId+"?saved=1");
+}
+export async function createTaxonomy(form:FormData){
+ const s=await requireAdmin();const name=String(form.get("name")||"").trim();const slug=String(form.get("slug")||"").trim();const type=String(form.get("taxonomy_type")||"CATEGORY");
+ if(!name||!slug)redirect("/admin/taxonomies?error=validation");
+ const {error}=await s.from("taxonomies").insert({name,slug,taxonomy_type:type});if(error)redirect("/admin/taxonomies?error=save");revalidatePath("/admin/taxonomies");redirect("/admin/taxonomies?saved=1");
+}
