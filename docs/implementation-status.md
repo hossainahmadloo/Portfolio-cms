@@ -63,3 +63,13 @@ Do not merge to main or call this production-ready until:
 3. End-to-end admin login, content CRUD, media upload, draft preview, publish, scheduled publish and restore are tested.
 4. RLS behavior is tested from both anonymous and authenticated non-admin contexts.
 5. Canonical PRD and Content Modeling documents are updated with verified implementation details.
+
+## UX update — streamlined content creation (branch: feat/streamlined-content-creation)
+- Initial create screen now asks only for Title and Short Description.
+- Draft creation generates an internal name and an initial URL slug; these can be adjusted later in Advanced Settings.
+- Case Study creation routes to a required template-selection step before the editor; the chosen active template version instantiates its section definitions.
+- Article creation applies the active Article template and proceeds directly to the Article editor.
+- Nonessential metadata (slug, SEO, excerpt, publication status and scheduling) is grouped under collapsed Advanced Settings.
+- Taxonomy selection uses a reusable searchable chip-based multi-select component. The same component is the approved design-system pattern for future multi-select fields.
+- This update changes the CMS interaction flow; no database migration is intended. Existing content records are not modified.
+- A fresh build and authenticated end-to-end verification are still required before considering the branch validated.
