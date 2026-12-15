@@ -50,7 +50,12 @@ function safeUrl(value: unknown): string | null {
   }
 }
 
-function imageUrl(value: unknown): string | null {\n  const url = safeUrl(value);\n  return url?.startsWith("http://") || url?.startsWith("https://") ? url : null;\n}\n\nfunction videoEmbedUrl(value: unknown): string | null {
+function imageUrl(value: unknown): string | null {
+  const url = safeUrl(value);
+  return url?.startsWith("http://") || url?.startsWith("https://") ? url : null;
+}
+
+function videoEmbedUrl(value: unknown): string | null {
   const raw = safeUrl(value);
   if (!raw) return null;
   try {
