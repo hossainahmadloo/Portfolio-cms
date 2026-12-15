@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, type FormEvent } from "react";
 
 type Props = {
   contentId: string;
@@ -58,7 +58,7 @@ export default function SectionRichEditor({contentId,section,saveAction,removeAc
     if(!url)return;
     run("createLink",url);
   }
-  function submit(event:React.FormEvent<HTMLFormElement>){
+  function submit(event:FormEvent<HTMLFormElement>){
     const html=editorRef.current?.innerHTML??"";
     const text=editorRef.current?.innerText??"";
     const hidden=formRef.current?.querySelector<HTMLInputElement>('input[name="content_json"]');
