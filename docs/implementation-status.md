@@ -1,7 +1,7 @@
 # Implementation status — Portfolio CMS
 
 **Reference documents:** content-modeling-v1.2-fa.md and prd-v1.2-fa-single-language.md (Project source files, 2026-12-09).
-**Implementation branch:** feat/custom-cms-mvp
+**Implementation branch:** feat/streamlined-content-creation
 **Database:** Supabase project portfolio
 **Hosting:** Vercel project portfolio-cms
 
@@ -22,67 +22,79 @@
 - See `docs/content-workflows-architecture.md` for the decision and route map; `docs/prd-v1.2-fa-workflow-addendum.md` and `docs/content-modeling-v1.2-workflow-addendum.md` record the corresponding PRD and data-model deltas.
 - `docs/rag-content-indexing-addendum.md` records the required retrieval/indexing impact. No live RAG ingestion pipeline was verified or changed.
 
-## Implemented in the current branch
+## Implemented baseline (code exists; end-to-end verification is incomplete)
 - Core tables: contents, sections, blocks, templates, template versions, template section definitions, revisions, taxonomies, relations, media assets, content-media references and site settings.
-- Seeded 4 template types, 4 initial versions, 37 section definitions and 7 portfolio categories.
-- RLS policies on all CMS tables. Public read access is restricted to published, non-deleted content; admin writes require app_metadata.role = admin.
+- Seeded template types and section definitions.
 - Admin login/logout and protected admin routes.
-- Content dashboard with separate Case Study and Article entry points; dedicated lists are available for both types.
-- Content create/edit/soft-delete and states Draft, Review, Scheduled, Published and Archived. Case Study and Article now have separate create and edit routes.
+- Content create/edit/soft-delete and lifecycle states.
+- Case Study and Article have separate list/create/edit routes.
 - Template selection and initial section creation from template definitions.
-- Section and block create/edit/delete, JSON payloads and manual ordering.
-- Draft preview, public rendering for published content, SEO fields.
-- Revision snapshots, history view, latest two snapshots and restore action.
-- Taxonomy management, content relations and reusable media attachments.
-- Supabase Storage upload, media search and guarded deletion. The bucket is private; anonymous reads are allowed only for media linked to published content and are delivered through short-lived signed URLs.
-- Supabase pg_cron publishes due scheduled records once per minute.
+- Section create/edit/delete.
+- Block create/delete only. Existing blocks are not editable or reorderable in the current editor.
+- Draft preview and public rendering exist, but their rendering logic is not equivalent.
+- Revision snapshots/history/restore exist, but restore is not transactional and does not preserve section IDs.
+- Taxonomy management, content relations and reusable media attachments exist.
+- Media upload currently supports JPEG, PNG, WebP, SVG and PDF, with a 20 MB limit. The Supabase bucket is private and uses signed URLs for public content delivery.
+- Supabase pg_cron job exists for scheduled publishing.
 
 ## Important implementation gaps (not yet production-complete)
 - Rich text toolbar and Medium-like editing experience (headings, bold/italic, inline links, image captions, embed authoring); the current article editor still relies on the generic JSON block editor.
+- The current section editor exposes raw JSON; normal authoring must not require JSON.
+- Existing blocks cannot be edited or reordered.
 - Drag-and-drop section/block ordering; current ordering is numeric.
 - Autosave with debounce and clear save state.
 - Dedicated template version management UI and controlled version migration workflow.
-- Strong transactional restore (current restore action is multi-step and should be moved into a database transaction/RPC).
-- Dedicated Case Study and Article editor fields (role, team, duration, industry, evidence summary; author, reading time, featured flag) and complete public renderers for every block type.
-- Full media preview, metadata editing, organization and gallery authoring.
+- Strong transactional restore; current restore action is a multi-step sequence.
+- Revision insertion errors are not checked by the current revision helper.
+- Dedicated Case Study and Article metadata fields defined by the canonical Content Modeling document.
+- Full media preview, contextual metadata editing, organization and gallery authoring.
+- Separate video authoring is not supported by the current storage bucket or uploader.
 - Automated tests for RLS, authorization, content lifecycle, migrations, scheduled publishing, restore and public rendering.
-- Synchronize the canonical PRD and Content Modeling documents with the approved two-path workflow decision and keep their target requirements separate from verified implementation.
+- Public preview and public renderer need a shared rendering implementation to prevent visual/semantic drift.
 
-## Validation performed
-- Supabase migration initial_portfolio_cms applied successfully.
-- Confirmed 13 CMS tables exist.
-- Confirmed seed counts: 4 templates, 4 template versions, 37 section definitions, 7 taxonomies.
-- Confirmed active Supabase pg_cron job portfolio-cms-publish-due with schedule * * * * *.
-- Confirmed private storage bucket and policies for admin access plus published-content-linked public reads.
-- Vercel production build passed on an earlier commit in this branch. The latest commit must pass a fresh build before this implementation is considered validated.
+## Live audit — 2026-12-15
+
+The following findings were verified by reading the current branch source and querying the live Supabase schema. These are findings, not claims that fixes have been deployed.
+
+### Database and existing data
+- Live schema confirms the current `content_blocks.block_type` CHECK constraint allows only: PARAGRAPH, HEADING, IMAGE, IMAGE_CAPTION, QUOTE, BULLET_LIST, NUMBERED_LIST, CODE_BLOCK, LINK, VIDEO_EMBED, DIVIDER and CALLOUT. `IMAGE_SLIDESHOW` is not currently allowed.
+- Live row counts at audit time: 4 contents, 14 content_sections, 0 content_blocks, 7 content_revisions, 1 media_assets row and 0 content_media rows. There are no published content records at audit time.
+- Because `content_blocks` is empty, real legacy block payload compatibility cannot be proven from production data. Any synthetic legacy test must be labelled as simulated.
+- Existing section payloads include mostly empty objects and one `{ "text": ... }` value; this is insufficient to represent a broad legacy payload corpus.
+- The live `portfolio-media` bucket is private, has a 20 MB file-size limit and permits JPEG, PNG, WebP, SVG and PDF only. Direct video upload is not supported.
+- The live `media_assets` table stores shared `alt_text` and `caption` on the asset row; it does not currently provide a first-class per-usage/per-slideshow-item metadata structure.
+
+### Confirmed implementation defects
+1. **Media RLS drift:** the live policy `public media used by published content` on `media_assets` compares `content_media.media_id` with `contents.id`. It should correlate the media link to the outer `media_assets.id`. The initial migration file in this branch contains the intended correlation, so live policy and migration source are inconsistent. Do not assume migration replay will fix an already-provisioned database.
+2. **Restore is non-transactional:** `restoreRevision` updates the content row, deletes all sections, then recreates sections and blocks through separate requests. A failure mid-operation can leave a partially restored content tree. It also generates new section and block IDs, so identity is not preserved.
+3. **Revision errors are ignored:** `recordRevision` does not inspect the result of the insert into `content_revisions`; the content save can proceed without a verified snapshot.
+4. **Preview mismatch:** `app/admin/[id]/preview/page.tsx` renders section text and block text as paragraphs only. `app/content/[slug]/page.tsx` has a separate block renderer with different handling. The preview is not a faithful preview of the public page.
+5. **Incomplete block authoring:** `app/admin/[id]/page.tsx` lists existing blocks with a delete action only. New blocks are inserted from a raw JSON textarea. No block edit/reorder UI is present.
+6. **No editor dependency:** `package.json` currently has Next.js 16.5.1, React 19.2.3 and Zod 4.1.12, but no rich-text editor package. No editor library should be assumed to exist.
+7. **Media policy inconsistency:** the live public storage-object policy correctly checks the media asset ID through `content_media`, while the live `media_assets` row policy has the incorrect join. Both layers must be tested together after correction.
+
+### Test environment and validation boundary
+- Docker Desktop / local Supabase are not installed in the user's environment at this time.
+- No paid Supabase development branch will be created.
+- Read-only inspection of the live schema and source code is possible; production schema writes are not part of this audit.
+- The repository currently exposes `build`, `lint` and `typecheck` scripts, but no test script is defined in `package.json`.
+- A successful Vercel build proves compilation/build only. It does not prove authenticated CMS behavior, RLS behavior, storage delivery, revision recovery or content rendering.
+- Since no local database runtime is available, migration rollback, transactional failure simulation and full integration tests remain unverified.
+
+## Next implementation sequence
+1. Correct the live-vs-migration RLS discrepancy with a reviewed additive migration; do not apply it to production until separately approved.
+2. Introduce a shared public/preview renderer and add renderer tests for both legacy and proposed payloads.
+3. Define and validate a versioned rich-text document format before selecting or adding an editor dependency.
+4. Implement block edit/insert/delete/reorder without exposing raw JSON in normal authoring.
+5. Design additive per-usage media metadata and slideshow item references while preserving existing media asset IDs and legacy IMAGE / VIDEO_EMBED payloads.
+6. Move revision restore into a transactional database function that preserves content, section and block identities where possible; verify revision insert errors.
+7. Update PRD, Content Modeling and RAG requirements alongside any approved data-structure change. RAG remains documentation-only until a real pipeline is implemented.
 
 ## Release gate
 Do not merge to main or call this production-ready until:
-1. Latest Vercel build passes.
-2. A single admin account is created and assigned app_metadata.role = admin.
+1. Latest Vercel build, lint and typecheck pass.
+2. A single admin account is created and assigned `app_metadata.role = admin`.
 3. End-to-end admin login, content CRUD, media upload, draft preview, publish, scheduled publish and restore are tested.
-4. RLS behavior is tested from both anonymous and authenticated non-admin contexts.
-5. Canonical PRD and Content Modeling documents are updated with verified implementation details.
-
-## UX update — streamlined content creation (branch: feat/streamlined-content-creation)
-- Initial create screen now asks only for Title and Short Description.
-- Draft creation generates an internal name and an initial URL slug; these can be adjusted later in Advanced Settings.
-- Case Study creation routes to a required template-selection step before the editor; the chosen active template version instantiates its section definitions.
-- Article creation applies the active Article template and proceeds directly to the Article editor.
-- Nonessential metadata (slug, SEO, excerpt, publication status and scheduling) is grouped under collapsed Advanced Settings.
-- Taxonomy selection uses a reusable searchable chip-based multi-select component. The same component is the approved design-system pattern for future multi-select fields.
-- This update changes the CMS interaction flow; no database migration is intended. Existing content records are not modified.
-- A fresh build and authenticated end-to-end verification are still required before considering the branch validated.
-
-
-
-## Approved editor scope update — rich text and separate media blocks
-- The target Article authoring experience is a Medium-like inline writing canvas with a stronger rich-text component than a basic textarea.
-- A text block supports a flexible combination of heading/title, subheading and paragraph; these are not all mandatory fields.
-- Text selection must expose contextual formatting for bold, italic, highlight, inline link, semantic quote conversion, inline code and clear formatting.
-- Single Image, Image Slideshow and Video are separate block types. Slideshow contains images only; Video is never a slideshow item.
-- Each image in a slideshow has its own caption, description and alt text. A single image has its own caption, description and alt text. A video has its own caption and description, with optional poster metadata.
-- Media binaries remain reusable assets; content blocks reference asset IDs. Contextual media metadata belongs to the content usage/item.
-- These are approved requirements, not yet verified implementation. Current generic JSON editor and current media authoring gaps remain open until built and tested.
-- Before schema work, inspect the live Supabase enum/constraints and existing payloads. Preserve existing IDs and legacy block rendering; use additive, versioned changes only.
-- RAG requirements are documented only; no live RAG pipeline is claimed.
+4. RLS behavior is tested from anonymous, authenticated non-admin and admin contexts.
+5. Legacy and new content payloads are tested against the same renderer.
+6. Canonical PRD and Content Modeling documents are synchronized with verified implementation details.
