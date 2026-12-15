@@ -21,14 +21,14 @@ export default function AdminFeedback(){
    const original=button.dataset.originalLabel||button.textContent||"در حال انجام";
    button.dataset.originalLabel=original;button.innerHTML='<span class="button-spinner" aria-hidden="true"></span> در حال انجام…';
   };
-  const click=(event:MouseEvent)=>{
+  const customToast=(event:Event)=>{const detail=(event as CustomEvent<{kind?:"success"|"error";text:string}>).detail;if(detail?.text)setToast({kind:detail.kind==="error"?"error":"success",text:detail.text});};\n  const click=(event:MouseEvent)=>{
    const target=event.target as HTMLElement|null;const link=target?.closest("a.btn.primary") as HTMLAnchorElement|null;
    if(!link||link.target==="_blank"||event.ctrlKey||event.metaKey||event.shiftKey)return;
    if(link.dataset.busy==="1"){event.preventDefault();return;}
    link.dataset.busy="1";link.setAttribute("aria-busy","true");link.innerHTML='<span class="button-spinner" aria-hidden="true"></span> در حال انتقال…';
   };
-  document.addEventListener("submit",submit,true);document.addEventListener("click",click,true);
-  return()=>{document.removeEventListener("submit",submit,true);document.removeEventListener("click",click,true)};
+  document.addEventListener("submit",submit,true);document.addEventListener("click",click,true);window.addEventListener("admin-toast",customToast);
+  return()=>{document.removeEventListener("submit",submit,true);document.removeEventListener("click",click,true);window.removeEventListener("admin-toast",customToast)};
  },[]);
  useEffect(()=>{if(!toast)return;const timer=window.setTimeout(()=>setToast(null),4200);return()=>window.clearTimeout(timer)},[toast]);
  return toast?<div className={"admin-toast "+toast.kind} role="status" aria-live="polite"><span>{toast.kind==="success"?"✓":"!"}</span>{toast.text}<button type="button" aria-label="بستن پیام" onClick={()=>setToast(null)}>×</button></div>:null;
