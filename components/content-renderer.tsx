@@ -152,7 +152,7 @@ export default function ContentRenderer({ content, sections, media = [] }: Props
           <section className="content-section" key={section.id}>
             {section.title && <h2>{section.title}</h2>}
             {typeof data.html==="string" && data.html ? <div className="content-rich-html" dangerouslySetInnerHTML={{__html:sanitizeRichHtml(data.html)}} /> : sectionText && (section.section_type === "QUOTE" ? <blockquote className="content-quote">{sectionText}</blockquote> : <p className="content-paragraph">{sectionText}</p>)}
-            {[...(section.content_blocks ?? [])].sort((a, b) => a.sort_order - b.sort_order).map((block) => <Block key={block.id} block={block} mediaById={mediaById} />)}
+            {[...(section.content_blocks ?? [])].filter((block) => !(typeof data.html === "string" && data.html && !["IMAGE","IMAGE_CAPTION","VIDEO_EMBED"].includes(block.block_type))).sort((a, b) => a.sort_order - b.sort_order).map((block) => <Block key={block.id} block={block} mediaById={mediaById} />)}
           </section>
         );
       })}
