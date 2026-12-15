@@ -110,3 +110,67 @@ Every control that supports selecting more than one item uses a reusable chip-ba
 - Advanced Settings is collapsed by default and includes explanatory helper text.
 - Multi-select controls use searchable chips; single-select controls remain single-select.
 - Existing content records and IDs are not changed by this UX update.
+
+
+
+## 8. Rich writing editor and media blocks — approved requirements
+
+### 8.1 Writing experience
+
+The Article editor must provide a Medium-like, inline writing canvas. The user edits content in the rendered writing area rather than composing the article through raw JSON forms. The text editing component must be more capable than a basic textarea.
+
+A text block may contain a flexible combination of:
+- Title / heading
+- Subtitle / subheading
+- Paragraph
+
+These elements are not all mandatory in every block. The author can compose the structure needed for that passage. Text selection opens a contextual toolbar supporting at least:
+- Bold and italic
+- Highlight / emphasized text
+- Inline link
+- Block quote conversion for the selected passage
+- Inline code
+- Clear formatting
+
+A quote must be represented as a semantic content structure, not only as a visual style. The editor must preserve selection and formatting when content is saved, reopened and rendered publicly.
+
+### 8.2 Block insertion and editing
+
+The author can insert a block at the current cursor position or between existing blocks. Existing blocks must be editable, removable and reorderable. Normal authoring must not expose raw JSON. The editor may retain a developer/diagnostic representation outside the primary writing workflow, but it is not an authoring interaction.
+
+### 8.3 Separate media block types
+
+The following are distinct block types and must not be combined into one mixed-media slideshow:
+
+**Single Image**
+- One image asset.
+- Its own caption, description and alt text.
+
+**Image Slideshow / Gallery**
+- An ordered collection of image assets only.
+- Each image has its own caption, description and alt text.
+- The collection has display settings appropriate to a slideshow, but item-level metadata belongs to each image, not only to the gallery container.
+- Video items are not allowed inside this block.
+
+**Video**
+- A separate video block, supporting an uploaded video or an allowed embed/link source.
+- Its own caption and description.
+- Optional poster/preview image with its own alt text where applicable.
+- Video is not an item type inside Image Slideshow.
+
+### 8.4 Media library behavior
+
+Media assets remain reusable library records. The editor references existing assets or uploads new ones; it must not duplicate file records merely because an asset is used in another block. Item-level caption/description/alt text must be stored with the relevant content-media usage when those values are contextual, while reusable file metadata remains on the asset itself.
+
+### 8.5 Acceptance criteria
+
+- Author can write and edit inline in a Medium-like canvas.
+- Text can combine headings, subheadings and paragraphs without requiring all three.
+- Selecting part of a paragraph exposes contextual formatting tools.
+- Quote conversion preserves semantic quote structure.
+- Single Image, Image Slideshow and Video are separate block types.
+- An image slideshow accepts images only and preserves order.
+- Every image in a slideshow can have different caption, description and alt text.
+- A video has its own caption and description and cannot be inserted as a slideshow item.
+- Existing content and media references remain readable; no destructive conversion is allowed.
+- Public rendering matches the editor's supported formatting and media behavior.
