@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { randomUUID } from "crypto";
 import { createClient } from "@/lib/supabase/server";
+import { sanitizeRichHtml } from "@/lib/rich-text";
 const schema=z.object({title:z.string().min(1).max(180),internal_name:z.string().min(1).max(180),slug:z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),content_type:z.enum(["PROFILE","CASE_STUDY","PROJECT","AI_PRODUCT","ARTICLE","RESOURCE"]),publication_status:z.enum(["DRAFT","REVIEW","SCHEDULED","PUBLISHED","ARCHIVED"]),excerpt:z.string().optional(),description:z.string().optional(),seo_title:z.string().optional(),seo_description:z.string().optional(),scheduled_at:z.string().optional(),template_version_id:z.preprocess(v=>v===""?null:v,z.string().uuid().nullable().optional())});
 async function requireAdmin(){const s=await createClient();const {data}=await s.auth.getClaims();const claims=data?.claims;if(!claims||claims.app_metadata?.role!=="admin")redirect("/login");return s;}
 async function contentEditorPath(s:any,id:string){const {data}=await s.from("contents").select("content_type").eq("id",id).maybeSingle();return data?.content_type==="ARTICLE"?"/admin/articles/"+id:data?.content_type==="CASE_STUDY"?"/admin/case-studies/"+id:"/admin/"+id;}
@@ -52,6 +53,7 @@ export async function saveSection(form:FormData){
  const sectionType=String(form.get("section_type")||"TEXT");
  let contentData:Record<string,unknown>={};
  try{contentData=JSON.parse(String(form.get("content_json")||"{}"));}catch{redirect(path+"?error=json");}
+ if(typeof contentData.html==="string"){contentData.html=sanitizeRichHtml(contentData.html);contentData.text=typeof contentData.text==="string"?contentData.text:"";}
  const payload={content_id:contentId,section_key:String(form.get("section_key")||"section-"+Date.now()),section_type:sectionType,title:String(form.get("title")||""),content_data:contentData,sort_order:Number(form.get("sort_order")||0),is_visible:form.get("is_visible")==="on"};
  const result=sectionId?await s.from("content_sections").update(payload).eq("id",sectionId).select("id").single():await s.from("content_sections").insert(payload).select("id").single();
  if(result.error)redirect(path+"?error=section");
