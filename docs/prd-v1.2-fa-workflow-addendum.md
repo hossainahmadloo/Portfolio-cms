@@ -235,3 +235,9 @@ The generic JSON authoring UI in the shared content editor has been replaced for
 - Verify that gallery ordering, metadata, and video provider restrictions work end-to-end.
 - Current uploader remains in the Media Library; upload-then-attach is a two-step flow. Direct upload inside a section is not yet implemented.
 - Rich-text inline placement of media within a text selection is not yet implemented; section media is managed in its own section panel.
+
+### Media management refinement
+- Existing section media entries can now be edited after attachment: per-use alt text, caption, description and display order.
+- Gallery items are ordered independently; each item retains its own contextual metadata.
+- A link from the section media panel opens the Media Library for uploading new assets, then the uploaded asset can be selected back in the section.
+- Direct file upload embedded in the section editor and drag-and-drop reordering remain future refinements.
