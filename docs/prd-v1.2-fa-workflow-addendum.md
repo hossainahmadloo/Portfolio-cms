@@ -217,3 +217,21 @@ The generic JSON authoring UI in the shared content editor has been replaced for
 - Saving writes the composed rich-text payload while retaining the original legacy block records in the database; the public renderer avoids displaying those text records a second time when rich HTML exists.
 - Existing image/image-caption/video legacy records remain outside the text canvas and are not deleted. Dedicated media authoring and ordering remain the next media milestone.
 - The live database currently reports zero rows in `content_blocks`; the legacy compatibility path is implemented defensively but has no populated production rows to exercise.
+
+## 11. CMS action feedback, section media and publish flow — 2026-12-15
+
+### Interaction requirements implemented in this branch
+- Primary submit actions and primary navigation links show an inline spinner, disabled/busy state and progress label while navigation or submission is pending.
+- Success and error feedback is displayed as a dismissible toast at the bottom-right of the viewport.
+- Optional section creation is collapsed by default and exposed through the explicit “＋ افزودن سکشن” disclosure control.
+- Saving the main content metadata now sets the content status to PUBLISHED, refreshes the public route and redirects to the public content URL. This is an intentional product behavior requested for this workflow; draft creation at the initial creation step remains unchanged.
+- A dedicated section media panel supports attaching an existing media-library asset to a section as a single image, gallery image, or attachment; video embeds use a separate URL field and are not stored as gallery images.
+- Per media reference, the CMS captures alt text, caption, description and order. Gallery presentation can be selected as grid or horizontal slideshow.
+- Existing content_media relationships and media asset IDs are preserved.
+
+### Release verification still required
+- Confirm successful Vercel build and run an authenticated create/edit/publish flow.
+- Confirm anonymous public rendering and signed URL access for section-scoped media.
+- Verify that gallery ordering, metadata, and video provider restrictions work end-to-end.
+- Current uploader remains in the Media Library; upload-then-attach is a two-step flow. Direct upload inside a section is not yet implemented.
+- Rich-text inline placement of media within a text selection is not yet implemented; section media is managed in its own section panel.
