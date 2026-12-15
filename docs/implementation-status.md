@@ -195,3 +195,10 @@ Do not merge to main or call this production-ready until:
 - Existing old global media links in `content_media` remain unchanged and continue to render as attachments/cover according to their usage type.
 - The live DB migration is applied, but build, authenticated workflow, public signed URL access, and visual parity still need verification.
 - Publishing on main metadata save is intentionally automatic per product request; the publication status selector is currently overridden by this workflow and should be removed or relabelled in a follow-up UX pass.
+
+### Section media metadata refinement
+- Added edit controls for each attached section media reference: alt text, caption, description and sort order.
+- Gallery display mode is configurable as grid or horizontal scroll-snap slideshow.
+- Uploading remains a two-step flow through the Media Library; the section editor provides a direct navigation link to it.
+- Latest source changes include automatic publish-on-main-save, global toast/loading feedback, section media associations, contextual metadata editing and renderer support.
+- Vercel build verification is blocked at present: the latest available deployment log reports syntax errors that have since been corrected in later commits. A new Vercel deployment API request was rejected because the team's free daily API deployment limit (>100) has been reached, with retry available after 24 hours. The corrected latest commit has not yet been built or deployed. Do not use the preview URL as proof of these changes until a new build reaches READY.
