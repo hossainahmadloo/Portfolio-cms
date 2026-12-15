@@ -1,7 +1,3 @@
-"use client";
-
-import React from "react";
-
 export type RenderMedia = {
   id: string;
   file_name: string;
@@ -54,7 +50,7 @@ function safeUrl(value: unknown): string | null {
   }
 }
 
-function videoEmbedUrl(value: unknown): string | null {
+function imageUrl(value: unknown): string | null {\n  const url = safeUrl(value);\n  return url?.startsWith("http://") || url?.startsWith("https://") ? url : null;\n}\n\nfunction videoEmbedUrl(value: unknown): string | null {
   const raw = safeUrl(value);
   if (!raw) return null;
   try {
