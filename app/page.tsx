@@ -30,15 +30,25 @@ async function getPublishedContent(contentType: "ARTICLE" | "CASE_STUDY", limit:
   return (data ?? []) as PublicCard[];
 }
 
-function ContentCard({ item, kind }: { item: PublicCard; kind: "article" | "case-study" }) {
+function ContentCard({ item, kind, index = 0 }: { item: PublicCard; kind: "article" | "case-study"; index?: number }) {
+  const date = item.published_at
+    ? new Intl.DateTimeFormat("fa-IR", { year: "numeric", month: "long", day: "numeric" }).format(new Date(item.published_at))
+    : null;
+
   return (
-    <article className={`home-content-card ${kind}-card`}>
-      <div className="home-card-type">{kind === "article" ? "مقاله" : "مطالعه موردی"}</div>
+    <article className={`home-content-card ${kind}-card ${kind === "article" && index === 0 ? "is-featured" : ""}`}>
+      <div className="home-card-topline">
+        <span className="home-card-type">{kind === "article" ? "یادداشت" : "مطالعه موردی"}</span>
+        <span className="home-card-index">{String(index + 1).padStart(2, "0")}</span>
+      </div>
       <h3><Link href={`/content/${item.slug}`}>{item.title}</Link></h3>
       {(item.excerpt || item.subtitle) && <p>{item.excerpt || item.subtitle}</p>}
-      <Link className="home-card-link" href={`/content/${item.slug}`}>
-        {kind === "article" ? "خواندن مقاله" : "مشاهده کیس‌استادی"} <span aria-hidden="true">←</span>
-      </Link>
+      <div className="home-card-bottom">
+        {date && <time dateTime={item.published_at ?? undefined}>{date}</time>}
+        <Link className="home-card-link" href={`/content/${item.slug}`}>
+          {kind === "article" ? "ادامه خواندن" : "مطالعه پروژه"} <span aria-hidden="true">↗</span>
+        </Link>
+      </div>
     </article>
   );
 }
@@ -52,46 +62,59 @@ export default async function Home() {
   return (
     <main className="public home-page">
       <header className="home-intro">
-        <p className="eyebrow">PORTFOLIO / CONTENT</p>
-        <h1>پورتفولیو و نوشته‌ها</h1>
-        <p className="muted">مطالعات موردی و نوشته‌های تخصصی درباره طراحی محصول، تجربه کاربری و هوش مصنوعی.</p>
+        <div className="home-intro-copy">
+          <p className="eyebrow">PORTFOLIO / FIELD NOTES</p>
+          <h1>فکر کردن، طراحی کردن،<br /><span>و ساختن محصول.</span></h1>
+          <p>اینجا درباره مسئله‌هایی می‌نویسم که در طراحی محصول با آن‌ها روبه‌رو می‌شوم؛ از تجربه کاربری و تصمیم‌گیری تا تعامل انسان و هوش مصنوعی.</p>
+          <a className="home-intro-link" href="#writing">رفتن به نوشته‌ها <span aria-hidden="true">↓</span></a>
+        </div>
+        <div className="home-intro-aside" aria-hidden="true">
+          <span className="intro-aside-label">DESIGN NOTES</span>
+          <span className="intro-aside-mark">H.</span>
+          <span className="intro-aside-caption">USER × BUSINESS × TECHNOLOGY</span>
+        </div>
       </header>
 
       <section className="home-content-section" aria-labelledby="case-studies-heading">
         <div className="home-section-heading">
           <div>
-            <p className="eyebrow">SELECTED WORK</p>
+            <p className="eyebrow">01 / SELECTED WORK</p>
             <h2 id="case-studies-heading">مطالعات موردی</h2>
-            <p className="muted">فرایند حل مسئله، تصمیم‌های طراحی و نتایج پروژه‌ها</p>
+            <p className="muted">از تعریف مسئله تا تصمیم‌های طراحی و نتیجه</p>
           </div>
-          {caseStudies.length > 3 && <span className="home-section-count">{caseStudies.length} پروژه</span>}
+          <span className="home-section-side-note">CASE STUDIES</span>
         </div>
         {caseStudies.length ? (
           <div className="home-content-grid case-study-grid">
-            {caseStudies.map((item) => <ContentCard key={item.id} item={item} kind="case-study" />)}
+            {caseStudies.slice(0, 6).map((item, index) => <ContentCard key={item.id} item={item} kind="case-study" index={index} />)}
           </div>
         ) : (
           <p className="home-empty">هنوز کیس‌استادی منتشرشده‌ای وجود ندارد.</p>
         )}
       </section>
 
-      <section className="home-content-section" aria-labelledby="articles-heading">
+      <section className="home-content-section articles-section" id="writing" aria-labelledby="articles-heading">
         <div className="home-section-heading">
           <div>
-            <p className="eyebrow">WRITING & INSIGHTS</p>
-            <h2 id="articles-heading">مقاله‌ها</h2>
-            <p className="muted">یادداشت‌ها و دیدگاه‌ها درباره طراحی محصول و فناوری</p>
+            <p className="eyebrow">02 / WRITING & INSIGHTS</p>
+            <h2 id="articles-heading">یادداشت‌ها و مقاله‌ها</h2>
+            <p className="muted">ایده‌ها، تجربه‌ها و پرسش‌هایی درباره طراحی محصول</p>
           </div>
-          {articles.length > 0 && <span className="home-section-count">{articles.length} مقاله</span>}
+          <span className="home-section-side-note">THOUGHTS IN PROGRESS</span>
         </div>
         {articles.length ? (
           <div className="home-content-grid article-grid">
-            {articles.map((item) => <ContentCard key={item.id} item={item} kind="article" />)}
+            {articles.map((item, index) => <ContentCard key={item.id} item={item} kind="article" index={index} />)}
           </div>
         ) : (
-          <p className="home-empty">هنوز مقاله منتشرشده‌ای وجود ندارد.</p>
+          <p className="home-empty">مقاله‌ای برای نمایش منتشر نشده است. نوشته‌های منتشرشده از CMS در این بخش قرار می‌گیرند.</p>
         )}
       </section>
+
+      <footer className="home-footer">
+        <span>PRODUCT DESIGN · AI · SYSTEMS THINKING</span>
+        <span>© {new Date().getFullYear()} — PORTFOLIO</span>
+      </footer>
     </main>
   );
 }
