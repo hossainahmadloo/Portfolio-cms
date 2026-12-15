@@ -150,3 +150,20 @@ Do not merge to main or call this production-ready until:
 2. Open the authenticated draft preview and compare its rendered DOM/screenshot with the public route using the same content fixture.
 3. Add automated tests for published/unpublished/deleted content media access and failed signed-URL generation.
 4. Do not treat the renderer as end-to-end verified until those tests pass.
+
+## Inline rich-text editor — 2026-12-15
+
+### Implemented on `feat/streamlined-content-creation`
+- Replaced the raw section JSON textarea and raw block JSON insertion form in the main editor route with an inline rich-text writing surface.
+- Added write/preview modes and toolbar actions for bold, italic, underline, highlight, inline link, inline code and clear formatting.
+- Added contextual insertion for paragraph, heading, subheading, semantic quote, bullet/numbered lists and divider.
+- Added section metadata controls (title, order, visibility) in the editor.
+- Added server-side allowlist sanitization for persisted rich HTML and render-time sanitization in the shared public/preview renderer.
+- Kept legacy blocks untouched and exposed them in a separate disclosure for transparency.
+
+### Remaining gaps — do not mark complete
+- Legacy blocks are not yet individually editable or reorderable in the new editor; the legacy list is currently read-only.
+- Image insertion/upload, image slideshow, per-image contextual metadata and separate video authoring are not implemented.
+- The current rich text is an interim section-level HTML payload. The canonical Content Modeling addendum still calls for a versioned structured document owned by `content_blocks`; this migration must be completed before expanding the editor further.
+- Autosave, robust selection preservation across all browsers, keyboard/accessibility audit, automated tests and full editor-to-public visual verification remain open.
+- No local build/typecheck was run through the GitHub connector. Vercel deployment build is the next verification gate.
