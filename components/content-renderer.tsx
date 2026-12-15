@@ -6,7 +6,12 @@ export type RenderMedia = {
   alt_text: string | null;
   caption: string | null;
   url: string | null;
-  usage_type?: string;\n  section_id?: string;\n  media_role?: string;\n  source_url?: string | null;\n  description?: string | null;\n  sort_order?: number;
+  usage_type?: string;
+  section_id?: string;
+  media_role?: string;
+  source_url?: string | null;
+  description?: string | null;
+  sort_order?: number;
 };
 
 type RenderBlock = {
