@@ -73,3 +73,16 @@ Do not merge to main or call this production-ready until:
 - Taxonomy selection uses a reusable searchable chip-based multi-select component. The same component is the approved design-system pattern for future multi-select fields.
 - This update changes the CMS interaction flow; no database migration is intended. Existing content records are not modified.
 - A fresh build and authenticated end-to-end verification are still required before considering the branch validated.
+
+
+
+## Approved editor scope update — rich text and separate media blocks
+- The target Article authoring experience is a Medium-like inline writing canvas with a stronger rich-text component than a basic textarea.
+- A text block supports a flexible combination of heading/title, subheading and paragraph; these are not all mandatory fields.
+- Text selection must expose contextual formatting for bold, italic, highlight, inline link, semantic quote conversion, inline code and clear formatting.
+- Single Image, Image Slideshow and Video are separate block types. Slideshow contains images only; Video is never a slideshow item.
+- Each image in a slideshow has its own caption, description and alt text. A single image has its own caption, description and alt text. A video has its own caption and description, with optional poster metadata.
+- Media binaries remain reusable assets; content blocks reference asset IDs. Contextual media metadata belongs to the content usage/item.
+- These are approved requirements, not yet verified implementation. Current generic JSON editor and current media authoring gaps remain open until built and tested.
+- Before schema work, inspect the live Supabase enum/constraints and existing payloads. Preserve existing IDs and legacy block rendering; use additive, versioned changes only.
+- RAG requirements are documented only; no live RAG pipeline is claimed.
