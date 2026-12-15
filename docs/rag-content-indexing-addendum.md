@@ -85,3 +85,6 @@ The editor can compose old `content_data.text` and text-oriented legacy block pa
 ## Section media indexing contract — 2026-12-15
 
 The new `content_section_media` relation creates section-bound media references. Future RAG ingestion must preserve section identity/order/visibility, media role, media order, caption, description, alt text and source URL. Gallery images are independent ordered image references; video embeds are a separate media role and must not be chunked as gallery images. Section-level `gallery_layout` is presentation metadata and should not be treated as user-authored semantic text. No live RAG ingestion pipeline or index update was performed.
+
+### Contextual media metadata update
+Per-section media references now allow edits to alt text, caption, description and order without changing the shared media asset. Future retrieval ingestion should use the contextual reference metadata associated with the section, not assume the shared asset caption is the only descriptive text.
