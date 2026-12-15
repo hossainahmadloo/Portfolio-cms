@@ -170,3 +170,14 @@ The first editor implementation stores the new section-level writing content in 
 ## 10. Legacy text compatibility behavior — follow-up (2026-12-15)
 
 When opening a section with no rich HTML payload, the editor composes an editable canvas from escaped `content_data.text` followed by text-oriented legacy `content_blocks` ordered by `sort_order`. This is a presentation-time compatibility layer. Original block rows are not deleted or rewritten by this composition. On save, sanitized HTML and plain text are stored in `content_sections.content_data`; renderer logic suppresses only duplicated text-oriented legacy blocks while retaining legacy image/video records. Live `content_blocks` row count is currently zero, so populated legacy-row behavior still requires a seeded non-production fixture before being declared end-to-end verified.
+
+## 11. Section-scoped media model — additive migration (2026-12-15)
+
+An additive table `content_section_media` has been created in the live Supabase schema. It references `content_sections` and `media_assets` and stores:
+- `media_role`: `SINGLE_IMAGE`, `GALLERY_IMAGE`, `VIDEO_EMBED`, or `ATTACHMENT`.
+- `sort_order`, `caption`, `description`, `alt_text`, optional `source_url`, and JSONB `metadata`.
+- `media_id` is nullable only to support an external video embed; image and attachment references require an existing media asset at the server-action validation layer.
+
+The table has admin-only write access and public read access only through visible sections belonging to published, non-deleted content. The public media asset and Storage object read policies were extended additively to include assets referenced by this new relation, while retaining the existing `content_media` access path.
+
+Gallery display mode is currently stored in the owning section's `content_data.gallery_layout` (`GRID` or `SLIDESHOW`). Individual gallery records carry their own order and contextual alt/caption/description values. Existing `content_media` links and asset IDs are not migrated or deleted.
