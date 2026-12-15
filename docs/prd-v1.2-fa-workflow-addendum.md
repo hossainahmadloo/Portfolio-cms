@@ -197,3 +197,15 @@ The public content page and private admin preview now use the same `ContentRende
 - Media lookup and signed-URL errors must be surfaced in server logs and must not be silently converted into an empty media result.
 - Acceptance criteria still open: verify anonymous signed-URL retrieval with a published media-linked fixture; verify authenticated preview against the public page using the same fixture; verify inaccessible media for drafts, unpublished and deleted content.
 - Current production data has no published content and no content-media links, so end-to-end media parity is not yet demonstrated.
+
+## 9. Inline rich-text editor — implementation update (2026-12-15)
+
+The generic JSON authoring UI in the shared content editor has been replaced for template sections by an inline writing surface. The first implementation slice includes:
+- Direct writing in an editable canvas with write/preview tabs.
+- Toolbar actions for bold, italic, underline, highlight, inline link, inline code and clear formatting.
+- Insertion controls for paragraph, heading, subheading, semantic quote, bullet list, numbered list and divider.
+- Section title, visibility and order controls alongside the writing surface.
+- Server-side allowlist sanitization before rich HTML is persisted and rendered.
+- Legacy blocks remain preserved and visible in a separate disclosure; they are not silently migrated or deleted.
+
+**Not yet complete:** existing legacy blocks are not yet individually editable/reorderable from this editor; image upload, image slideshow, video authoring, contextual media metadata, keyboard-accessibility review, autosave and full end-to-end parity tests remain open. This implementation must not be described as the complete Medium-like editor until those criteria pass.
