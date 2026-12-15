@@ -82,7 +82,7 @@ The following findings were verified by reading the current branch source and qu
 - Since no local database runtime is available, migration rollback, transactional failure simulation and full integration tests remain unverified.
 
 ## Next implementation sequence
-1. Correct the live-vs-migration RLS discrepancy with a reviewed additive migration; do not apply it to production until separately approved.
+1. **Prepared, not applied:** `supabase/migrations/202612150003_repair_public_media_asset_rls.sql` corrects the live-vs-migration media RLS discrepancy. It is committed to this branch only; it has not been applied to the live Supabase project. Verify it in a local/test database before requesting production approval.
 2. Introduce a shared public/preview renderer and add renderer tests for both legacy and proposed payloads.
 3. Define and validate a versioned rich-text document format before selecting or adding an editor dependency.
 4. Implement block edit/insert/delete/reorder without exposing raw JSON in normal authoring.
