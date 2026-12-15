@@ -83,7 +83,7 @@ The following findings were verified by reading the current branch source and qu
 
 ## Next implementation sequence
 1. **Prepared, not applied:** `supabase/migrations/202612150003_repair_public_media_asset_rls.sql` corrects the live-vs-migration media RLS discrepancy. It is committed to this branch only; it has not been applied to the live Supabase project. Verify it in a local/test database before requesting production approval.
-2. Introduce a shared public/preview renderer and add renderer tests for both legacy and proposed payloads.
+2. **Implemented, verification pending:** shared component `components/content-renderer.tsx` is now used by both the public content route and admin preview. It renders the currently supported legacy block types and resolves referenced media. Automated renderer tests and real legacy-payload tests are not yet present.
 3. Define and validate a versioned rich-text document format before selecting or adding an editor dependency.
 4. Implement block edit/insert/delete/reorder without exposing raw JSON in normal authoring.
 5. Design additive per-usage media metadata and slideshow item references while preserving existing media asset IDs and legacy IMAGE / VIDEO_EMBED payloads.
@@ -96,5 +96,29 @@ Do not merge to main or call this production-ready until:
 2. A single admin account is created and assigned `app_metadata.role = admin`.
 3. End-to-end admin login, content CRUD, media upload, draft preview, publish, scheduled publish and restore are tested.
 4. RLS behavior is tested from anonymous, authenticated non-admin and admin contexts.
-5. Legacy and new content payloads are tested against the same renderer.
+5. Shared renderer output is verified for representative legacy and new payload fixtures, and anonymous/admin media access is tested independently.
 6. Canonical PRD and Content Modeling documents are synchronized with verified implementation details.
+
+
+## Shared renderer implementation — 2026-12-15
+
+### Code changes committed to `feat/streamlined-content-creation`
+- Added `components/content-renderer.tsx` as the shared rendering component.
+- Added `lib/content-media.ts` to resolve existing `content_media` references and generate signed URLs for the private media bucket.
+- Replaced the public route renderer with the shared component.
+- Replaced the admin preview renderer with the same component.
+- Added shared responsive content styles to `app/globals.css`.
+- Preserved the existing database schema and legacy URL-based image payload fallback.
+- Existing `VIDEO_EMBED` values only embed recognized YouTube/Vimeo URLs; other accepted URLs render as links.
+
+### Scope and known limitations
+- The refactor aligns rendering logic and visual styles. It does not yet establish identical media retrieval in both contexts: the known live `media_assets` RLS policy defect remains until its prepared migration is applied.
+- Live `content_blocks` currently has zero rows, so real legacy block data is unavailable for end-to-end regression tests.
+- No automated test suite exists in the repository yet.
+- Rich-text editing, slideshow data, contextual per-use media metadata, and new block types are not implemented by this change.
+- The preview and public routes still query their content independently; both now feed the same component, but route-level access and data availability remain governed by Supabase RLS.
+
+### Validation status
+- Source review completed after commits. The renderer helper formatting and media lookup typing were corrected in follow-up commits.
+- Vercel deployment/build status is being checked for the latest source commit. Until the latest deployment reaches READY and build logs show success, compilation is not marked passed.
+- No browser-based visual comparison, real block payload regression test, or anonymous-vs-admin media integration test has been completed.
