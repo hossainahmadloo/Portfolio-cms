@@ -115,6 +115,12 @@ export async function attachSectionMedia(form:FormData){
  const payload={section_id:sectionId,media_id:mediaId||null,media_role:role,sort_order:Number(form.get("sort_order")||((last?.sort_order??0)+1)),caption:String(form.get("caption")||"").trim()||null,description:String(form.get("description")||"").trim()||null,alt_text:String(form.get("alt_text")||"").trim()||null,source_url:sourceUrl||null};
  const {error}=await s.from("content_section_media").insert(payload);if(error)redirect(path+"?error=media");await recordRevision(s,contentId,"MANUAL_SAVE","افزودن رسانه به سکشن");const {data:owner}=await s.from("contents").select("slug").eq("id",contentId).maybeSingle();revalidatePath(path);if(owner?.slug)revalidatePath("/content/"+owner.slug);redirect(path+"?toast=media-added");
 }
+export async function updateSectionMedia(form:FormData){
+ const s=await requireAdmin();const id=String(form.get("section_media_id")||"");const contentId=String(form.get("content_id")||"");const path=await contentEditorPath(s,contentId);
+ const {data:row}=await s.from("content_section_media").select("section_id").eq("id",id).maybeSingle();if(!row)redirect(path+"?error=media-missing");
+ const {error}=await s.from("content_section_media").update({caption:String(form.get("caption")||"").trim()||null,description:String(form.get("description")||"").trim()||null,alt_text:String(form.get("alt_text")||"").trim()||null,sort_order:Number(form.get("sort_order")||0),updated_at:new Date().toISOString()}).eq("id",id);
+ if(error)redirect(path+"?error=media-update");await recordRevision(s,contentId,"MANUAL_SAVE","ویرایش رسانه سکشن");const {data:owner}=await s.from("contents").select("slug").eq("id",contentId).maybeSingle();revalidatePath(path);if(owner?.slug)revalidatePath("/content/"+owner.slug);redirect(path+"?toast=media-updated");
+}
 export async function removeSectionMedia(form:FormData){
  const s=await requireAdmin();const id=String(form.get("section_media_id")||"");const contentId=String(form.get("content_id")||"");const path=await contentEditorPath(s,contentId);const {error}=await s.from("content_section_media").delete().eq("id",id);if(error)redirect(path+"?error=media-delete");await recordRevision(s,contentId,"MANUAL_SAVE","حذف رسانه از سکشن");const {data:owner}=await s.from("contents").select("slug").eq("id",contentId).maybeSingle();revalidatePath(path);if(owner?.slug)revalidatePath("/content/"+owner.slug);redirect(path+"?toast=media-removed");
 }
