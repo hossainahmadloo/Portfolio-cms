@@ -53,11 +53,11 @@ export async function saveSection(form:FormData){
  const sectionType=String(form.get("section_type")||"TEXT");
  let contentData:Record<string,unknown>={};
  try{contentData=JSON.parse(String(form.get("content_json")||"{}"));}catch{redirect(path+"?error=json");}
- if(typeof contentData.html==="string"){contentData.html=sanitizeRichHtml(contentData.html);contentData.text=typeof contentData.text==="string"?contentData.text:"";}
+ if(typeof contentData.html==="string"){contentData.html=sanitizeRichHtml(contentData.html);contentData.text=typeof contentData.text==="string"?contentData.text:"";}if(sectionId){const {data:existing}=await s.from("content_sections").select("content_data").eq("id",sectionId).eq("content_id",contentId).maybeSingle();contentData={...((existing?.content_data??{}) as Record<string,unknown>),...contentData};}
  const payload={content_id:contentId,section_key:String(form.get("section_key")||"section-"+Date.now()),section_type:sectionType,title:String(form.get("title")||""),content_data:contentData,sort_order:Number(form.get("sort_order")||0),is_visible:form.get("is_visible")==="on"};
  const result=sectionId?await s.from("content_sections").update(payload).eq("id",sectionId).select("id").single():await s.from("content_sections").insert(payload).select("id").single();
  if(result.error)redirect(path+"?error=section");
- await recordRevision(s,contentId,"MANUAL_SAVE","ویرایش سکشن");revalidatePath(path);redirect(path+"?saved=1");
+ await recordRevision(s,contentId,"MANUAL_SAVE","ویرایش سکشن");const {data:owner}=await s.from("contents").select("slug").eq("id",contentId).maybeSingle();revalidatePath(path);if(owner?.slug)revalidatePath("/content/"+owner.slug);redirect(path+"?saved=1");
 }
 export async function removeSection(form:FormData){
  const s=await requireAdmin();const id=String(form.get("section_id")||"");const contentId=String(form.get("content_id")||"");const path=await contentEditorPath(s,contentId);
@@ -113,10 +113,10 @@ export async function attachSectionMedia(form:FormData){
  const {data:last}=await s.from("content_section_media").select("sort_order").eq("section_id",sectionId).order("sort_order",{ascending:false}).limit(1).maybeSingle();
  const galleryLayout=String(form.get("gallery_layout")||"GRID");if(role==="GALLERY_IMAGE"){const {data:current}=await s.from("content_sections").select("content_data").eq("id",sectionId).single();const currentData=(current?.content_data??{}) as Record<string,unknown>;const {error:layoutError}=await s.from("content_sections").update({content_data:{...currentData,gallery_layout:galleryLayout}}).eq("id",sectionId);if(layoutError)redirect(path+"?error=media");}
  const payload={section_id:sectionId,media_id:mediaId||null,media_role:role,sort_order:Number(form.get("sort_order")||((last?.sort_order??0)+1)),caption:String(form.get("caption")||"").trim()||null,description:String(form.get("description")||"").trim()||null,alt_text:String(form.get("alt_text")||"").trim()||null,source_url:sourceUrl||null};
- const {error}=await s.from("content_section_media").insert(payload);if(error)redirect(path+"?error=media");await recordRevision(s,contentId,"MANUAL_SAVE","افزودن رسانه به سکشن");revalidatePath(path);redirect(path+"?toast=media-added");
+ const {error}=await s.from("content_section_media").insert(payload);if(error)redirect(path+"?error=media");await recordRevision(s,contentId,"MANUAL_SAVE","افزودن رسانه به سکشن");const {data:owner}=await s.from("contents").select("slug").eq("id",contentId).maybeSingle();revalidatePath(path);if(owner?.slug)revalidatePath("/content/"+owner.slug);redirect(path+"?toast=media-added");
 }
 export async function removeSectionMedia(form:FormData){
- const s=await requireAdmin();const id=String(form.get("section_media_id")||"");const contentId=String(form.get("content_id")||"");const path=await contentEditorPath(s,contentId);const {error}=await s.from("content_section_media").delete().eq("id",id);if(error)redirect(path+"?error=media-delete");await recordRevision(s,contentId,"MANUAL_SAVE","حذف رسانه از سکشن");revalidatePath(path);redirect(path+"?toast=media-removed");
+ const s=await requireAdmin();const id=String(form.get("section_media_id")||"");const contentId=String(form.get("content_id")||"");const path=await contentEditorPath(s,contentId);const {error}=await s.from("content_section_media").delete().eq("id",id);if(error)redirect(path+"?error=media-delete");await recordRevision(s,contentId,"MANUAL_SAVE","حذف رسانه از سکشن");const {data:owner}=await s.from("contents").select("slug").eq("id",contentId).maybeSingle();revalidatePath(path);if(owner?.slug)revalidatePath("/content/"+owner.slug);redirect(path+"?toast=media-removed");
 }
 export async function publishContentNow(form:FormData){
  const s=await requireAdmin();const id=String(form.get("id")||"");const {data:content}=await s.from("contents").select("id,slug,title,publication_status").eq("id",id).is("deleted_at",null).maybeSingle();if(!content)redirect("/admin?error=missing");
