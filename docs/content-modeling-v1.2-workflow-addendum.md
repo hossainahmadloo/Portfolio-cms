@@ -160,3 +160,9 @@ The live public metadata policy on `media_assets` was corrected. Its relationshi
 No table, column, content identifier, media identifier, block type or content relationship was changed. This was an RLS policy correction only.
 
 **Verification boundary:** live policy definition is confirmed after application. Because there are currently zero published contents and zero `content_media` rows, anonymous media access cannot yet be proven with a real published fixture.
+
+## 9. Rich-text editor implementation delta — 2026-12-15
+
+The first editor implementation stores the new section-level writing content in `content_sections.content_data` using `html` and plain-text fallback fields. Server-side allowlist sanitization is applied before persistence and again at render time. Existing `content_blocks` records are preserved and continue to render through the legacy renderer.
+
+**Architecture note / follow-up required:** the canonical model in Section 8 specifies structured rich-text documents owned by ordered `content_blocks`. The current section-level HTML payload is an interim compatibility implementation, not the final canonical representation. Before adding more rich-text capabilities or media insertion, define and migrate to a versioned structured document format in `content_blocks`, with validation and backward-compatible rendering. Do not destructively convert existing blocks. This deviation is explicitly tracked rather than silently redefining the canonical model.
