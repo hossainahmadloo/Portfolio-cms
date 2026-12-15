@@ -19,6 +19,38 @@ type Props = {
   legacyBlocks?: Array<{id:string;block_type:string;block_data:Record<string,unknown>|null;sort_order:number}>;
 };
 
+function escapeHtml(value:string){return value.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");}
+function legacyBlockHtml(block:{block_type:string;block_data:Record<string,unknown>|null}){
+  const data=block.block_data??{};
+  const value=typeof data.text==="string"?escapeHtml(data.text):"";
+  switch(block.block_type){
+    case "HEADING": return value?`<h2>${value}</h2>`:"";
+    case "QUOTE": return value?`<blockquote>${value}</blockquote>`:"";
+    case "BULLET_LIST":
+    case "NUMBERED_LIST": {
+      const items=Array.isArray(data.items)?data.items.filter((x):x is string=>typeof x==="string"):[];
+      const tag=block.block_type==="NUMBERED_LIST"?"ol":"ul";
+      return items.length?`<${tag}>${items.map(x=>`<li>${escapeHtml(x)}</li>`).join("")}</${tag}>`:"";
+    }
+    case "CODE_BLOCK": return `<pre><code>${escapeHtml(typeof data.code==="string"?data.code:value)}</code></pre>`;
+    case "LINK": {
+      const url=typeof data.url==="string"?data.url:"";
+      const label=escapeHtml(typeof data.label==="string"?data.label:value);
+      if(!/^https?:\/\//i.test(url)&&!/^mailto:/i.test(url))return label?`<p>${label}</p>`:"";
+      return `<p><a href="${escapeHtml(url)}">${label||escapeHtml(url)}</a></p>`;
+    }
+    case "DIVIDER": return "<hr>";
+    case "CALLOUT": return value?`<blockquote>${value}</blockquote>`:"";
+    case "PARAGRAPH":
+    default: return value?`<p>${value}</p>`:"";
+  }
+}
+function initialEditorHtml(section:Props["section"],blocks:NonNullable<Props["legacyBlocks"]>){
+  if(typeof section.content_data?.html==="string")return section.content_data.html;
+  const legacyText=typeof section.content_data?.text==="string"?`<p>${escapeHtml(section.content_data.text).replace(/\n/g,"<br>")}</p>`:"";
+  return [legacyText,...blocks.slice().sort((a,b)=>a.sort_order-b.sort_order).filter(b=>!["IMAGE","IMAGE_CAPTION","VIDEO_EMBED"].includes(b.block_type)).map(legacyBlockHtml)].filter(Boolean).join("");
+}
+
 const tools = [
   {label:"B", title:"پررنگ", command:"bold"},
   {label:"I", title:"ایتالیک", command:"italic"},
@@ -32,7 +64,7 @@ export default function SectionRichEditor({contentId,section,saveAction,removeAc
   const editorRef=useRef<HTMLDivElement>(null);
   const formRef=useRef<HTMLFormElement>(null);
   const [mode,setMode]=useState<"write"|"preview">("write");
-  const [savedHtml]=useState(String(section.content_data?.html??""));
+  const [savedHtml]=useState(initialEditorHtml(section,legacyBlocks));
   const [menuOpen,setMenuOpen]=useState(false);
 
   function run(command:string,value?:string){
@@ -95,7 +127,7 @@ export default function SectionRichEditor({contentId,section,saveAction,removeAc
       <div ref={editorRef} className={"rich-editable"+(mode==="preview"?" rich-preview":"")} contentEditable={mode==="write"} suppressContentEditableWarning role="textbox" aria-multiline="true" dir="auto" data-placeholder="از اینجا شروع به نوشتن کن..." dangerouslySetInnerHTML={{__html:savedHtml}}/>
       <div className="rich-editor-footer"><span>برای قالب‌بندی، متن را انتخاب کن یا از ابزارهای بالا استفاده کن.</span><button className="btn primary" type="submit">ذخیره سکشن</button></div>
     </form>
-    {legacyBlocks.length>0&&<details className="legacy-blocks"><summary>محتوای بلوکی قدیمی ({legacyBlocks.length})</summary><p className="muted">این داده‌ها بدون تبدیل یا حذف حفظ شده‌اند و همچنان در خروجی نمایش داده می‌شوند.</p>{legacyBlocks.sort((a,b)=>a.sort_order-b.sort_order).map(block=><div key={block.id} className="legacy-block-row"><b>{block.block_type}</b><span>{String(block.block_data?.text??"").slice(0,180)}</span></div>)}</details>}
+    {legacyBlocks.some(block=>["IMAGE","IMAGE_CAPTION","VIDEO_EMBED"].includes(block.block_type))&&<details className="legacy-blocks"><summary>رسانه‌های بلوکی قدیمی ({legacyBlocks.filter(block=>["IMAGE","IMAGE_CAPTION","VIDEO_EMBED"].includes(block.block_type)).length})</summary><p className="muted">بلوک‌های متنی قدیمی در محیط نوشتن قابل ویرایش شده‌اند؛ رکوردهای اصلی تا زمان ذخیره نسخه جدید حذف نمی‌شوند. رسانه‌های قدیمی همچنان جداگانه حفظ می‌شوند.</p>{legacyBlocks.filter(block=>["IMAGE","IMAGE_CAPTION","VIDEO_EMBED"].includes(block.block_type)).sort((a,b)=>a.sort_order-b.sort_order).map(block=><div key={block.id} className="legacy-block-row"><b>{block.block_type}</b><span>{String(block.block_data?.text??"").slice(0,180)}</span></div>)}</details>}
     {removeAction&&!section.is_required&&<form action={removeAction} className="rich-remove-form"><input type="hidden" name="content_id" value={contentId}/><input type="hidden" name="section_id" value={section.id??""}/><button className="btn danger">حذف سکشن</button></form>}
   </div>;
 }
