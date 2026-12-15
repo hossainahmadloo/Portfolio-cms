@@ -209,3 +209,11 @@ The generic JSON authoring UI in the shared content editor has been replaced for
 - Legacy blocks remain preserved and visible in a separate disclosure; they are not silently migrated or deleted.
 
 **Not yet complete:** existing legacy blocks are not yet individually editable/reorderable from this editor; image upload, image slideshow, video authoring, contextual media metadata, keyboard-accessibility review, autosave and full end-to-end parity tests remain open. This implementation must not be described as the complete Medium-like editor until those criteria pass.
+
+## 10. Legacy text preservation and editing — follow-up (2026-12-15)
+
+- Existing section-level `content_data.text` is loaded into the writing canvas as escaped paragraph content.
+- Existing text-oriented legacy blocks (paragraph, heading, quote, lists, code, link, divider, callout) are represented in the same editable canvas in their original order.
+- Saving writes the composed rich-text payload while retaining the original legacy block records in the database; the public renderer avoids displaying those text records a second time when rich HTML exists.
+- Existing image/image-caption/video legacy records remain outside the text canvas and are not deleted. Dedicated media authoring and ordering remain the next media milestone.
+- The live database currently reports zero rows in `content_blocks`; the legacy compatibility path is implemented defensively but has no populated production rows to exercise.
