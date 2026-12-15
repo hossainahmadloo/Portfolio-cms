@@ -181,3 +181,6 @@ An additive table `content_section_media` has been created in the live Supabase 
 The table has admin-only write access and public read access only through visible sections belonging to published, non-deleted content. The public media asset and Storage object read policies were extended additively to include assets referenced by this new relation, while retaining the existing `content_media` access path.
 
 Gallery display mode is currently stored in the owning section's `content_data.gallery_layout` (`GRID` or `SLIDESHOW`). Individual gallery records carry their own order and contextual alt/caption/description values. Existing `content_media` links and asset IDs are not migrated or deleted.
+
+### Section media editing behavior
+The CMS updates the contextual fields on each `content_section_media` row without modifying the reusable `media_assets` record. `sort_order` is editable per reference. This preserves the distinction between shared asset metadata and usage-specific alt/caption/description values.
