@@ -106,6 +106,22 @@ export async function attachMedia(form:FormData){
  const {error}=await s.from("content_media").upsert({content_id:contentId,media_id:mediaId,usage_type:usage},{onConflict:"content_id,media_id,usage_type"});
  if(error)redirect("/admin/"+contentId+"?error=media");await recordRevision(s,contentId,"MANUAL_SAVE","اتصال فایل رسانه");revalidatePath("/admin/"+contentId);redirect("/admin/"+contentId+"?saved=1");
 }
+export async function attachSectionMedia(form:FormData){
+ const s=await requireAdmin();const sectionId=String(form.get("section_id")||"");const contentId=String(form.get("content_id")||"");const mediaId=String(form.get("media_id")||"");const role=String(form.get("media_role")||"SINGLE_IMAGE");const path=await contentEditorPath(s,contentId);
+ const {data:section}=await s.from("content_sections").select("id").eq("id",sectionId).eq("content_id",contentId).maybeSingle();if(!section)redirect(path+"?error=media-section");
+ const sourceUrl=String(form.get("source_url")||"").trim();if(role==="VIDEO_EMBED"&&!sourceUrl)redirect(path+"?error=video-url");
+ const {data:last}=await s.from("content_section_media").select("sort_order").eq("section_id",sectionId).order("sort_order",{ascending:false}).limit(1).maybeSingle();
+ const payload={section_id:sectionId,media_id:mediaId||null,media_role:role,sort_order:(last?.sort_order??0)+1,caption:String(form.get("caption")||"").trim()||null,description:String(form.get("description")||"").trim()||null,alt_text:String(form.get("alt_text")||"").trim()||null,source_url:sourceUrl||null};
+ const {error}=await s.from("content_section_media").insert(payload);if(error)redirect(path+"?error=media");await recordRevision(s,contentId,"MANUAL_SAVE","افزودن رسانه به سکشن");revalidatePath(path);redirect(path+"?toast=media-added");
+}
+export async function removeSectionMedia(form:FormData){
+ const s=await requireAdmin();const id=String(form.get("section_media_id")||"");const contentId=String(form.get("content_id")||"");const path=await contentEditorPath(s,contentId);const {error}=await s.from("content_section_media").delete().eq("id",id);if(error)redirect(path+"?error=media-delete");await recordRevision(s,contentId,"MANUAL_SAVE","حذف رسانه از سکشن");revalidatePath(path);redirect(path+"?toast=media-removed");
+}
+export async function publishContentNow(form:FormData){
+ const s=await requireAdmin();const id=String(form.get("id")||"");const {data:content}=await s.from("contents").select("id,slug,title,publication_status").eq("id",id).is("deleted_at",null).maybeSingle();if(!content)redirect("/admin?error=missing");
+ const {error}=await s.from("contents").update({publication_status:"PUBLISHED",published_at:new Date().toISOString(),scheduled_at:null}).eq("id",id);if(error)redirect("/admin/"+id+"?error=publish");
+ await recordRevision(s,id,"PUBLISH","انتشار کامل محتوا از پنل");revalidatePath("/");revalidatePath("/content/"+content.slug);revalidatePath("/admin");redirect("/content/"+content.slug+"?published=1");
+}
 export async function removeMedia(form:FormData){
  const s=await requireAdmin();const id=String(form.get("media_id")||"");
  const {data:links}=await s.from("content_media").select("content_id").eq("media_id",id).limit(1);
