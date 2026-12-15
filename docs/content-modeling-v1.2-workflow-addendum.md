@@ -138,3 +138,17 @@ The implementation change must update, in one coordinated release:
 5. Revision snapshots and restore behavior for nested text/media structures.
 6. RAG extraction/indexing metadata and re-index triggers, if/when RAG is active.
 7. PRD acceptance criteria and implementation status.
+
+
+## Shared renderer implementation note — 2026-12-15
+
+A shared rendering component now consumes the current persisted model without changing database structure:
+- Content → visible ordered sections → ordered content blocks.
+- Existing section `content_data.text` remains a supported legacy field.
+- Existing block records retain their IDs and payloads; the renderer reads the existing block type and JSON payload.
+- Media can be resolved from existing `content_media` references by media asset ID, with URL-based legacy IMAGE payloads retained as fallback.
+- No new block identifier, table, column, constraint or migration was introduced by this renderer change.
+
+This note does not establish the future versioned rich-text schema or per-use media metadata model. Those still require a separate data-model decision and additive migration plan.
+
+**Verification boundary:** the same component is used by public and admin preview routes, but anonymous media resolution is not yet verified because the live media metadata RLS policy has a known defect and its repair migration has not been applied.
