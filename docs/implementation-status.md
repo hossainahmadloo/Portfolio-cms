@@ -175,3 +175,23 @@ Do not merge to main or call this production-ready until:
 - Shared renderer now suppresses duplicated text-oriented legacy blocks when a rich HTML payload exists, while continuing to render image/image-caption/video records.
 - Live database currently has zero `content_blocks` rows. Compatibility code is present, but the populated legacy-block end-to-end path has not been exercised with a real fixture.
 - Latest code commit before documentation update: `f6fd78e9ee04899d0991fa4da769833d4e49b9fd`; Vercel Preview build must reach READY before this follow-up is considered deployed.
+
+## CMS interaction and section media update — 2026-12-15
+
+### Implemented in current branch
+- Added global loading indicators for primary form submissions and primary internal navigation links.
+- Added bottom-right success/error toast feedback with dismissal.
+- Collapsed optional section creation behind “＋ افزودن سکشن”.
+- Main content metadata save now publishes the complete content and redirects to its public URL. Initial content creation still starts as DRAFT.
+- Added section-scoped media panel with existing media-library selection, role, order, per-use alt/caption/description, video URL, and gallery grid/slideshow choice.
+- Added additive Supabase table `content_section_media` and RLS policies.
+- Extended public media metadata and Storage object SELECT policies to allow media referenced by visible sections of published, non-deleted content; old content_media access remains supported.
+- Shared renderer resolves and displays section images, gallery images and supported video embeds.
+
+### Known limitations / verification gates
+- Media upload occurs in Media Library, then the asset is selected in the section; direct upload inside the section editor is not yet available.
+- Section media is positioned as a separate media group after the section's rich-text content, not inline at a caret position within text.
+- Gallery slideshow currently uses horizontal scroll with scroll snapping; no timed autoplay or dedicated slide controls.
+- Existing old global media links in `content_media` remain unchanged and continue to render as attachments/cover according to their usage type.
+- The live DB migration is applied, but build, authenticated workflow, public signed URL access, and visual parity still need verification.
+- Publishing on main metadata save is intentionally automatic per product request; the publication status selector is currently overridden by this workflow and should be removed or relabelled in a follow-up UX pass.
