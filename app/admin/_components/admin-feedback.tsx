@@ -15,7 +15,7 @@ export default function AdminFeedback(){
   const submit=(event:Event)=>{
    const form=event.target as HTMLFormElement;if(!(form instanceof HTMLFormElement))return;
    const button=(event as SubmitEvent).submitter as HTMLButtonElement|null;
-   if(!button||!button.classList.contains("primary"))return;
+   if(!button||(!button.classList.contains("primary")&&button.type!=="submit"))return;
    if(button.dataset.busy==="1"){event.preventDefault();return;}
    button.dataset.busy="1";button.disabled=true;button.setAttribute("aria-busy","true");
    const original=button.dataset.originalLabel||button.textContent||"در حال انجام";
@@ -23,7 +23,7 @@ export default function AdminFeedback(){
   };
   const customToast=(event:Event)=>{const detail=(event as CustomEvent<{kind?:"success"|"error";text:string}>).detail;if(detail?.text)setToast({kind:detail.kind==="error"?"error":"success",text:detail.text});};
   const click=(event:MouseEvent)=>{
-   const target=event.target as HTMLElement|null;const link=target?.closest("a.btn.primary") as HTMLAnchorElement|null;
+   const target=event.target as HTMLElement|null;const link=target?.closest("a.btn") as HTMLAnchorElement|null;
    if(!link||link.target==="_blank"||event.ctrlKey||event.metaKey||event.shiftKey)return;
    if(link.dataset.busy==="1"){event.preventDefault();return;}
    link.dataset.busy="1";link.setAttribute("aria-busy","true");link.innerHTML='<span class="button-spinner" aria-hidden="true"></span> در حال انتقال…';
