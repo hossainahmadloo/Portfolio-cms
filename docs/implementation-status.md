@@ -120,5 +120,5 @@ Do not merge to main or call this production-ready until:
 
 ### Validation status
 - Source review completed after commits. The renderer helper formatting and media lookup typing were corrected in follow-up commits.
-- Vercel deployment/build status is being checked for the latest source commit. Until the latest deployment reaches READY and build logs show success, compilation is not marked passed.
+- First Vercel build reached TypeScript and failed because the media helper returned a nullable array with an incompatible type predicate. The helper was rewritten to build a typed result array explicitly. A new deployment for commit `365e2af437a4323bbe3d02d592c39a8250021a6b` is currently QUEUED; compilation is not marked passed until that deployment completes successfully.
 - No browser-based visual comparison, real block payload regression test, or anonymous-vs-admin media integration test has been completed.
