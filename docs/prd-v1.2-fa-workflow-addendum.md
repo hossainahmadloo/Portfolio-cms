@@ -174,3 +174,17 @@ Media assets remain reusable library records. The editor references existing ass
 - A video has its own caption and description and cannot be inserted as a slideshow item.
 - Existing content and media references remain readable; no destructive conversion is allowed.
 - Public rendering matches the editor's supported formatting and media behavior.
+
+
+## Shared rendering implementation — 2026-12-15
+
+The public content page and private admin preview now use the same `ContentRenderer` component for the current legacy content model.
+
+- Both routes pass the same content fields, visible sections, ordered blocks and resolved media references to the shared renderer.
+- Existing block types are rendered through one implementation: PARAGRAPH, HEADING, IMAGE, IMAGE_CAPTION, QUOTE, BULLET_LIST, NUMBERED_LIST, CODE_BLOCK, LINK, VIDEO_EMBED, DIVIDER and CALLOUT.
+- Legacy section `content_data.text` remains supported.
+- Image blocks can resolve a media asset by `media_id` / `asset_id`, while legacy URL-based image payloads remain supported.
+- Video embeds are restricted to recognized YouTube and Vimeo URL patterns; other valid URLs fall back to a normal link.
+- This is a rendering-layer refactor only. It does not implement the rich-text editor, slideshow model, contextual per-use media metadata, or new database block types.
+
+**Verification boundary:** identical rendering component and presentation are in place, but end-to-end parity is not yet verified. The live `media_assets` RLS policy discrepancy remains unapplied, so anonymous public media lookup may still differ from the authenticated admin preview. No live content-block rows currently exist to validate representative legacy block payloads.
