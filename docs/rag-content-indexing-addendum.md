@@ -71,3 +71,9 @@ The application now has one shared presentation component for the current public
 The public media metadata policy now exposes only non-deleted media assets referenced by non-deleted published content. Draft/private content remains excluded. This aligns the future RAG media metadata eligibility rule with the same publication boundary: media captions/metadata must not enter public retrieval unless their parent content is eligible for public access.
 
 No RAG pipeline, embedding, vector storage or re-index worker was implemented or changed. This remains a documented access constraint only.
+
+## Rich-text editor update — 2026-12-15
+
+The CMS now has an initial inline rich-text authoring surface. The current interim payload is section-level sanitized HTML plus plain-text fallback in `content_sections.content_data`; existing ordered legacy blocks remain separate and unchanged.
+
+If/when a live RAG pipeline is implemented, ingestion must preserve the section boundary, section title/order/visibility, sanitized text content, semantic headings/quotes/lists, and references to existing media. HTML markup must not be treated as opaque text. The planned migration to a versioned structured rich-text document in `content_blocks` must update the RAG parsing contract and re-index affected content. No live RAG pipeline or ingestion was changed by this editor update.
