@@ -1,3 +1,4 @@
+import { sanitizeRichHtml } from "@/lib/rich-text";
 export type RenderMedia = {
   id: string;
   file_name: string;
@@ -126,8 +127,10 @@ function Block({ block, mediaById }: { block: RenderBlock; mediaById: Map<string
     case "CALLOUT":
       return <aside className="content-callout">{value}</aside>;
     case "PARAGRAPH":
-    default:
-      return value ? <p className="content-paragraph">{value}</p> : null;
+    default: {
+      const html=typeof data.html==="string"?sanitizeRichHtml(data.html):"";
+      return html ? <div className="content-rich-html" dangerouslySetInnerHTML={{__html:html}} /> : value ? <p className="content-paragraph">{value}</p> : null;
+    }
   }
 }
 
@@ -148,7 +151,7 @@ export default function ContentRenderer({ content, sections, media = [] }: Props
         return (
           <section className="content-section" key={section.id}>
             {section.title && <h2>{section.title}</h2>}
-            {sectionText && (section.section_type === "QUOTE" ? <blockquote className="content-quote">{sectionText}</blockquote> : <p className="content-paragraph">{sectionText}</p>)}
+            {typeof data.html==="string" && data.html ? <div className="content-rich-html" dangerouslySetInnerHTML={{__html:sanitizeRichHtml(data.html)}} /> : sectionText && (section.section_type === "QUOTE" ? <blockquote className="content-quote">{sectionText}</blockquote> : <p className="content-paragraph">{sectionText}</p>)}
             {[...(section.content_blocks ?? [])].sort((a, b) => a.sort_order - b.sort_order).map((block) => <Block key={block.id} block={block} mediaById={mediaById} />)}
           </section>
         );
