@@ -188,3 +188,12 @@ The public content page and private admin preview now use the same `ContentRende
 - This is a rendering-layer refactor only. It does not implement the rich-text editor, slideshow model, contextual per-use media metadata, or new database block types.
 
 **Verification boundary:** identical rendering component and presentation are in place, but end-to-end parity is not yet verified. The live `media_assets` RLS policy discrepancy remains unapplied, so anonymous public media lookup may still differ from the authenticated admin preview. No live content-block rows currently exist to validate representative legacy block payloads.
+
+## Media access and shared-renderer verification — 2026-12-15
+
+- Public content and admin preview use the same `ContentRenderer` component.
+- The live `media_assets` RLS predicate was corrected to match `content_media.media_id` with `media_assets.id`, and to expose metadata only for assets linked to published, non-deleted content.
+- The Storage bucket remains private; public delivery continues through time-limited signed URLs and the existing published-content Storage policy.
+- Media lookup and signed-URL errors must be surfaced in server logs and must not be silently converted into an empty media result.
+- Acceptance criteria still open: verify anonymous signed-URL retrieval with a published media-linked fixture; verify authenticated preview against the public page using the same fixture; verify inaccessible media for drafts, unpublished and deleted content.
+- Current production data has no published content and no content-media links, so end-to-end media parity is not yet demonstrated.

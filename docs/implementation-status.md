@@ -122,3 +122,31 @@ Do not merge to main or call this production-ready until:
 - Source review completed after commits. The renderer helper formatting and media lookup typing were corrected in follow-up commits.
 - First Vercel build reached TypeScript and failed because the media helper returned a nullable array with an incompatible type predicate. The helper was rewritten to build a typed result array explicitly. A new deployment for commit `365e2af437a4323bbe3d02d592c39a8250021a6b` is currently QUEUED; compilation is not marked passed until that deployment completes successfully.
 - No browser-based visual comparison, real block payload regression test, or anonymous-vs-admin media integration test has been completed.
+
+
+## Media access repair and deployment verification — 2026-12-15
+
+### Verified deployment
+- The Vercel deployment for commit `0eb0c81df7d46278acac3b15fd3e09cd258d2f04` reached `READY`.
+- Build logs confirm Next.js compilation, TypeScript validation, static page generation and deployment completion. Build duration was approximately 53 seconds.
+- The earlier deployment for commit `365e2af437a4323bbe3d02d592c39a8250021a6b` was marked `CANCELED`; it is superseded by the later successful deployment containing that code fix.
+
+### Live media access repair
+- Confirmed the live `media_assets` public SELECT policy compared `content_media.media_id` to `contents.id`, which was an incorrect relationship.
+- Applied migration `repair_public_media_asset_rls` to Supabase project `cmqgbrzhgizpamzudyxr`.
+- Re-read the live policy after migration. It now correlates `content_media.media_id = media_assets.id`, requires `deleted_at IS NULL`, and limits public metadata access to assets linked to published, non-deleted content.
+- The `portfolio-media` bucket remains private. Existing Storage object SELECT policy already correlates the storage object path to a media asset linked to published content; it was not broadened.
+- No media binaries, content rows, links or existing content IDs were changed.
+
+### Current verification boundary
+- Current live counts: 3 active contents, 0 published contents, 1 active media asset, 0 content-media links and 0 content blocks.
+- Therefore the corrected RLS predicate is verified from the live policy definition, but a real anonymous signed-URL retrieval cannot be exercised until a published content record references a media asset.
+- The Vercel preview URL could not be inspected through the available unauthenticated browser fetch. Admin preview requires application/Vercel access; no Deployment Protection setting was weakened.
+- Public and admin preview routes both invoke the same `ContentRenderer` component in source. Visual/data parity is structurally aligned, but a browser-level screenshot comparison and media E2E test remain unverified.
+- `lib/content-media.ts` now fails explicitly and logs server-side if media reference lookup or signed-URL creation fails; it no longer silently returns an empty media list on query/signing errors.
+
+### Remaining verification tasks
+1. Create or use a non-production test content record with a linked media asset, publish it only in a safe test environment, and verify anonymous metadata lookup plus signed URL retrieval.
+2. Open the authenticated draft preview and compare its rendered DOM/screenshot with the public route using the same content fixture.
+3. Add automated tests for published/unpublished/deleted content media access and failed signed-URL generation.
+4. Do not treat the renderer as end-to-end verified until those tests pass.

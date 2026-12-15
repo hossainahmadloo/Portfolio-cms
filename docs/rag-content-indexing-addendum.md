@@ -65,3 +65,9 @@ A change to rich-text nodes, quote structure, slideshow items, media metadata, m
 The application now has one shared presentation component for the current public and preview content trees. This does not change RAG extraction, chunking, embeddings, vector storage or indexing triggers. If/when a live RAG pipeline is implemented, its extraction contract must continue to follow the semantic and identity requirements above rather than scraping rendered HTML.
 
 **Status remains documentation-only:** no live RAG pipeline exists or was changed as part of the renderer refactor.
+
+## Media access policy correction — 2026-12-15
+
+The public media metadata policy now exposes only non-deleted media assets referenced by non-deleted published content. Draft/private content remains excluded. This aligns the future RAG media metadata eligibility rule with the same publication boundary: media captions/metadata must not enter public retrieval unless their parent content is eligible for public access.
+
+No RAG pipeline, embedding, vector storage or re-index worker was implemented or changed. This remains a documented access constraint only.

@@ -152,3 +152,11 @@ A shared rendering component now consumes the current persisted model without ch
 This note does not establish the future versioned rich-text schema or per-use media metadata model. Those still require a separate data-model decision and additive migration plan.
 
 **Verification boundary:** the same component is used by public and admin preview routes, but anonymous media resolution is not yet verified because the live media metadata RLS policy has a known defect and its repair migration has not been applied.
+
+## Media access policy correction — 2026-12-15
+
+The live public metadata policy on `media_assets` was corrected. Its relationship predicate now joins `content_media.media_id` to the outer `media_assets.id`, then checks the linked content for `PUBLISHED` status and `deleted_at IS NULL`. The private Storage bucket remains private and its object-level policy remains responsible for allowing signed-URL creation only for media attached to published, non-deleted content.
+
+No table, column, content identifier, media identifier, block type or content relationship was changed. This was an RLS policy correction only.
+
+**Verification boundary:** live policy definition is confirmed after application. Because there are currently zero published contents and zero `content_media` rows, anonymous media access cannot yet be proven with a real published fixture.
