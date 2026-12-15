@@ -84,3 +84,57 @@ Article creation does not show the Case Study template choice. The active `ARTIC
 ### Multi-selection control rule
 
 All CMS controls that accept multiple values must use the shared chip-based multi-select pattern, not native multi-select lists that require Ctrl/Command. Selected values remain removable individually, and long option lists must be searchable. Single-value choices (such as the Case Study template) remain radio/single-select controls and must not be rendered as multi-select chips.
+
+
+
+## 8. Rich text and media block model — approved requirements
+
+This section extends the conceptual model. It does not claim that the database schema or editor implementation already supports these structures. Before implementation, inspect the live schema and existing payloads, then define an additive migration only where required.
+
+### 8.1 Rich text content
+
+The content_blocks entity remains the owner of ordered content blocks. A text-capable block must store structured rich-text content rather than an unrestricted HTML string. The structure must preserve:
+- Text nodes and paragraph boundaries.
+- Heading and subheading semantics.
+- Inline marks such as bold, italic, highlight, link and inline code.
+- Semantic blockquote structure.
+- Stable ordering and, where supported by the editor format, stable node identity.
+
+A text block can contain a flexible combination of title/heading, subtitle/subheading and paragraph content. The model must not require every text block to contain all three fields. The final editor document format and validation schema are implementation decisions to be documented before coding; do not assume a specific editor library or JSON shape without evaluating the existing stack.
+
+### 8.2 Separate media block types
+
+Media blocks are distinct content structures:
+
+| Block type | Structure | Rules |
+|---|---|---|
+| IMAGE | One media asset reference | Own caption, description and alt text for this usage |
+| IMAGE_SLIDESHOW (proposed new type) | Ordered list of image asset references | Images only; each item has its own caption, description and alt text |
+| VIDEO (or existing video block equivalent after enum inspection) | One uploaded video or allowed embed reference | Separate from slideshow; own caption and description; optional poster image |
+
+The proposed identifier IMAGE_SLIDESHOW is conceptual until checked against the actual database enum/check constraints and existing block values. Do not rename or rewrite existing VIDEO_EMBED records as part of this change without an explicit migration plan.
+
+### 8.3 Media metadata ownership
+
+Keep binary files and reusable file metadata in the media asset layer. Keep references from content blocks to media assets rather than embedding file bytes or duplicating assets in block JSON. Metadata that describes a media asset in a particular article context (caption, contextual description, alt text where usage-specific) belongs to the media usage/reference or the corresponding block item. Reusable asset metadata remains on the media asset record.
+
+For a slideshow, each ordered item must independently reference one image asset and hold its own contextual metadata. The slideshow container may hold layout/display configuration, but it must not own a single shared caption that replaces per-image captions. A video must never be represented as a slideshow item.
+
+### 8.4 Compatibility and migration
+
+- Existing block IDs, section IDs, content IDs and media asset IDs must remain stable.
+- Existing PARAGRAPH, HEADING, IMAGE, IMAGE_CAPTION, QUOTE and VIDEO_EMBED payloads must remain readable during rollout.
+- New rich-text marks and media block types require versioned validation/rendering behavior.
+- Public rendering must support both legacy payloads and the new format until an explicit, tested migration is approved.
+- Do not destructively convert legacy image/video records or discard caption/description values.
+
+### 8.5 Required synchronized updates
+
+The implementation change must update, in one coordinated release:
+1. Content Modeling and its data dictionary/schema notes.
+2. Database constraints/migration, only after live-schema inspection.
+3. CMS editor, insertion menu, selection toolbar and media metadata controls.
+4. Frontend renderers for rich text, image, slideshow and video.
+5. Revision snapshots and restore behavior for nested text/media structures.
+6. RAG extraction/indexing metadata and re-index triggers, if/when RAG is active.
+7. PRD acceptance criteria and implementation status.
