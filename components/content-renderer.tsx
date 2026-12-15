@@ -6,7 +6,7 @@ export type RenderMedia = {
   alt_text: string | null;
   caption: string | null;
   url: string | null;
-  usage_type?: string;
+  usage_type?: string;\n  section_id?: string;\n  media_role?: string;\n  source_url?: string | null;\n  description?: string | null;\n  sort_order?: number;
 };
 
 type RenderBlock = {
@@ -152,6 +152,9 @@ export default function ContentRenderer({ content, sections, media = [] }: Props
           <section className="content-section" key={section.id}>
             {section.title && <h2>{section.title}</h2>}
             {typeof data.html==="string" && data.html ? <div className="content-rich-html" dangerouslySetInnerHTML={{__html:sanitizeRichHtml(data.html)}} /> : sectionText && (section.section_type === "QUOTE" ? <blockquote className="content-quote">{sectionText}</blockquote> : <p className="content-paragraph">{sectionText}</p>)}
+            {(media.filter(item=>item.section_id===section.id&&item.media_role==="SINGLE_IMAGE")).map(item=><MediaImage key={item.id} media={item} alt={item.alt_text} caption={item.caption}/>)}
+            {(()=>{const gallery=media.filter(item=>item.section_id===section.id&&item.media_role==="GALLERY_IMAGE").sort((a,b)=>(a.sort_order??0)-(b.sort_order??0));return gallery.length?<div className="content-gallery">{gallery.map(item=><MediaImage key={item.id} media={item} alt={item.alt_text} caption={item.caption}/>)}</div>:null})()}
+            {media.filter(item=>item.section_id===section.id&&item.media_role==="VIDEO_EMBED").map(item=>{const embed=videoEmbedUrl(item.source_url);return <div className="content-video" key={item.id}>{embed?<iframe src={embed} title={item.caption||"ویدئو"} loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen/>:item.source_url&&safeUrl(item.source_url)?<a href={item.source_url} target="_blank" rel="noreferrer noopener">مشاهده ویدئو</a>:null}{item.caption&&<p>{item.caption}</p>}{item.description&&<p>{item.description}</p>}</div>})}
             {[...(section.content_blocks ?? [])].filter((block) => !(typeof data.html === "string" && data.html && !["IMAGE","IMAGE_CAPTION","VIDEO_EMBED"].includes(block.block_type))).sort((a, b) => a.sort_order - b.sort_order).map((block) => <Block key={block.id} block={block} mediaById={mediaById} />)}
           </section>
         );
