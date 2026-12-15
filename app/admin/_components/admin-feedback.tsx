@@ -9,7 +9,7 @@ export default function AdminFeedback(){
   const msg=params.get("toast");
   const error=params.get("error");
   if(published)setToast({kind:"success",text:"محتوا منتشر شد؛ در حال مشاهده نسخه عمومی هستی."});
-  else if(saved||msg)setToast({kind:"success",text:msg==="media-added"?"رسانه به سکشن اضافه شد.":msg==="media-removed"?"رسانه حذف شد.":"تغییرات با موفقیت ذخیره شد."});
+  else if(saved||msg)setToast({kind:"success",text:msg==="media-added"?"رسانه به سکشن اضافه شد.":msg==="media-removed"?"رسانه حذف شد.":msg==="media-updated"?"مشخصات رسانه ذخیره شد.":"تغییرات با موفقیت ذخیره شد."});
   else if(error)setToast({kind:"error",text:"عملیات انجام نشد. اطلاعات و دسترسی‌ها را بررسی کن."});
   if(published||saved||msg||error){params.delete("published");params.delete("saved");params.delete("toast");params.delete("error");const query=params.toString();window.history.replaceState({}, "", window.location.pathname+(query?"?"+query:""));}
   const submit=(event:Event)=>{
