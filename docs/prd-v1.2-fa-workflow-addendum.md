@@ -117,7 +117,7 @@ Every control that supports selecting more than one item uses a reusable chip-ba
 
 ### 8.1 Writing experience
 
-The Article editor must provide a Medium-like, inline writing canvas. The user edits content in the rendered writing area rather than composing the article through raw JSON forms. The text editing component must be more capable than a basic textarea.
+The CMS must provide a reusable Medium-like rich-text editing engine for Article content and text-capable blocks inside template-based Case Studies. Article uses a focused, continuous writing canvas. Case Study uses the same text editing behavior inside the selected template's visual section structure, so the author can see which template section they are editing. The user edits content in the rendered writing area rather than composing it through raw JSON forms. The text editing component must be more capable than a basic textarea.
 
 A text block may contain a flexible combination of:
 - Title / heading
@@ -164,7 +164,7 @@ Media assets remain reusable library records. The editor references existing ass
 
 ### 8.5 Acceptance criteria
 
-- Author can write and edit inline in a Medium-like canvas.
+- Author can write and edit inline in a Medium-like canvas in Articles and in text-capable Case Study template sections.
 - Text can combine headings, subheadings and paragraphs without requiring all three.
 - Selecting part of a paragraph exposes contextual formatting tools.
 - Quote conversion preserves semantic quote structure.
