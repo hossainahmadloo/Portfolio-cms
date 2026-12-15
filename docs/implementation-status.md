@@ -31,7 +31,7 @@
 - Template selection and initial section creation from template definitions.
 - Section create/edit/delete.
 - Block create/delete only. Existing blocks are not editable or reorderable in the current editor.
-- Draft preview and public rendering exist, but their rendering logic is not equivalent.
+- Draft preview and public rendering both use the same `ContentRenderer`; route-level authorization and data access remain separate.
 - Revision snapshots/history/restore exist, but restore is not transactional and does not preserve section IDs.
 - Taxonomy management, content relations and reusable media attachments exist.
 - Media upload currently supports JPEG, PNG, WebP, SVG and PDF, with a 20 MB limit. The Supabase bucket is private and uses signed URLs for public content delivery.
@@ -65,24 +65,24 @@ The following findings were verified by reading the current branch source and qu
 - The live `media_assets` table stores shared `alt_text` and `caption` on the asset row; it does not currently provide a first-class per-usage/per-slideshow-item metadata structure.
 
 ### Confirmed implementation defects
-1. **Media RLS drift:** the live policy `public media used by published content` on `media_assets` compares `content_media.media_id` with `contents.id`. It should correlate the media link to the outer `media_assets.id`. The initial migration file in this branch contains the intended correlation, so live policy and migration source are inconsistent. Do not assume migration replay will fix an already-provisioned database.
+1. **Media RLS drift — resolved:** the live policy was corrected on 2026-12-15. It now correlates `content_media.media_id` with `media_assets.id` and limits access to non-deleted media linked to published, non-deleted content. The private Storage bucket and its object-level policy remain in place.
 2. **Restore is non-transactional:** `restoreRevision` updates the content row, deletes all sections, then recreates sections and blocks through separate requests. A failure mid-operation can leave a partially restored content tree. It also generates new section and block IDs, so identity is not preserved.
 3. **Revision errors are ignored:** `recordRevision` does not inspect the result of the insert into `content_revisions`; the content save can proceed without a verified snapshot.
-4. **Preview mismatch:** `app/admin/[id]/preview/page.tsx` renders section text and block text as paragraphs only. `app/content/[slug]/page.tsx` has a separate block renderer with different handling. The preview is not a faithful preview of the public page.
+4. **Renderer parity — code path aligned; runtime verification pending:** both routes query visible ordered sections/blocks and pass them with resolved media into the same `ContentRenderer`. Browser-level visual comparison remains outstanding because the preview is protected and there is no published content fixture.
 5. **Incomplete block authoring:** `app/admin/[id]/page.tsx` lists existing blocks with a delete action only. New blocks are inserted from a raw JSON textarea. No block edit/reorder UI is present.
 6. **No editor dependency:** `package.json` currently has Next.js 16.5.1, React 19.2.3 and Zod 4.1.12, but no rich-text editor package. No editor library should be assumed to exist.
-7. **Media policy inconsistency:** the live public storage-object policy correctly checks the media asset ID through `content_media`, while the live `media_assets` row policy has the incorrect join. Both layers must be tested together after correction.
+7. **Media policy consistency — partially verified:** the `media_assets` metadata policy has been corrected and re-read. The existing Storage object policy remains restrictive. Anonymous role simulation currently sees zero media assets, links and objects, as expected with no published content; positive signed-URL access still needs a published fixture.
 
 ### Test environment and validation boundary
 - Docker Desktop / local Supabase are not installed in the user's environment at this time.
 - No paid Supabase development branch will be created.
-- Read-only inspection of the live schema and source code is possible; production schema writes are not part of this audit.
+- The user explicitly requested correction of media access. The narrowly scoped RLS policy repair was applied; no content rows, media binaries or content links were changed.
 - The repository currently exposes `build`, `lint` and `typecheck` scripts, but no test script is defined in `package.json`.
 - A successful Vercel build proves compilation/build only. It does not prove authenticated CMS behavior, RLS behavior, storage delivery, revision recovery or content rendering.
 - Since no local database runtime is available, migration rollback, transactional failure simulation and full integration tests remain unverified.
 
 ## Next implementation sequence
-1. **Prepared, not applied:** `supabase/migrations/202612150003_repair_public_media_asset_rls.sql` corrects the live-vs-migration media RLS discrepancy. It is committed to this branch only; it has not been applied to the live Supabase project. Verify it in a local/test database before requesting production approval.
+1. **Applied and verified:** `repair_public_media_asset_rls` was applied to the live Supabase project and the resulting policy definition was re-read. Positive-path signed URL testing remains blocked by the absence of published content and media links.
 2. **Implemented, verification pending:** shared component `components/content-renderer.tsx` is now used by both the public content route and admin preview. It renders the currently supported legacy block types and resolves referenced media. Automated renderer tests and real legacy-payload tests are not yet present.
 3. Define and validate a versioned rich-text document format before selecting or adding an editor dependency.
 4. Implement block edit/insert/delete/reorder without exposing raw JSON in normal authoring.
@@ -112,7 +112,7 @@ Do not merge to main or call this production-ready until:
 - Existing `VIDEO_EMBED` values only embed recognized YouTube/Vimeo URLs; other accepted URLs render as links.
 
 ### Scope and known limitations
-- The refactor aligns rendering logic and visual styles. It does not yet establish identical media retrieval in both contexts: the known live `media_assets` RLS policy defect remains until its prepared migration is applied.
+- The refactor aligns rendering logic and visual styles. The `media_assets` metadata policy has now been repaired. Positive-path media retrieval remains unverified because the live database has no published content or content-media links.
 - Live `content_blocks` currently has zero rows, so real legacy block data is unavailable for end-to-end regression tests.
 - No automated test suite exists in the repository yet.
 - Rich-text editing, slideshow data, contextual per-use media metadata, and new block types are not implemented by this change.
@@ -120,7 +120,7 @@ Do not merge to main or call this production-ready until:
 
 ### Validation status
 - Source review completed after commits. The renderer helper formatting and media lookup typing were corrected in follow-up commits.
-- First Vercel build reached TypeScript and failed because the media helper returned a nullable array with an incompatible type predicate. The helper was rewritten to build a typed result array explicitly. A new deployment for commit `365e2af437a4323bbe3d02d592c39a8250021a6b` is currently QUEUED; compilation is not marked passed until that deployment completes successfully.
+- The first Vercel build exposed a TypeScript issue in the media helper; the helper was corrected. The subsequent deployment for `0eb0c81df7d46278acac3b15fd3e09cd258d2f04` reached `READY`, with successful compilation, TypeScript validation and static page generation. The latest media-error handling change also built successfully in deployment `dpl_3FtXJP7bA7PHHCq2vfSMYeM1DTx6` (`READY`).
 - No browser-based visual comparison, real block payload regression test, or anonymous-vs-admin media integration test has been completed.
 
 

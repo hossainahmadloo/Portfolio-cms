@@ -187,7 +187,7 @@ The public content page and private admin preview now use the same `ContentRende
 - Video embeds are restricted to recognized YouTube and Vimeo URL patterns; other valid URLs fall back to a normal link.
 - This is a rendering-layer refactor only. It does not implement the rich-text editor, slideshow model, contextual per-use media metadata, or new database block types.
 
-**Verification boundary:** identical rendering component and presentation are in place, but end-to-end parity is not yet verified. The live `media_assets` RLS policy discrepancy remains unapplied, so anonymous public media lookup may still differ from the authenticated admin preview. No live content-block rows currently exist to validate representative legacy block payloads.
+**Verification boundary:** identical rendering component and presentation are in place. The live `media_assets` metadata RLS policy has been corrected and verified. However, there are currently zero published contents, zero `content_media` links and zero `content_blocks`, so positive-path anonymous signed-URL delivery and real legacy block parity cannot yet be demonstrated.
 
 ## Media access and shared-renderer verification — 2026-12-15
 

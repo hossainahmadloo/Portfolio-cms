@@ -151,7 +151,7 @@ A shared rendering component now consumes the current persisted model without ch
 
 This note does not establish the future versioned rich-text schema or per-use media metadata model. Those still require a separate data-model decision and additive migration plan.
 
-**Verification boundary:** the same component is used by public and admin preview routes, but anonymous media resolution is not yet verified because the live media metadata RLS policy has a known defect and its repair migration has not been applied.
+**Verification boundary:** the same component is used by public and admin preview routes. The live media metadata RLS policy has been repaired and its definition re-read. Anonymous positive-path media resolution remains unverified because there are no published content records or `content_media` links in the live database.
 
 ## Media access policy correction — 2026-12-15
 
