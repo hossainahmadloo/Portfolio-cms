@@ -101,7 +101,7 @@ function Block({ block, mediaById }: { block: RenderBlock; mediaById: Map<string
     case "IMAGE_CAPTION": {
       const image = linkedMedia;
       if (image) return <MediaImage media={image} alt={data.alt} caption={data.caption} />;
-      const url = safeUrl(data.url);
+      const url = imageUrl(data.url);
       return url ? <figure className="content-figure"><img src={url} alt={text(data.alt)} loading="lazy" />{text(data.caption) && <figcaption>{text(data.caption)}</figcaption>}</figure> : null;
     }
     case "DIVIDER":
@@ -132,7 +132,7 @@ function Block({ block, mediaById }: { block: RenderBlock; mediaById: Map<string
 }
 
 export default function ContentRenderer({ content, sections, media = [] }: Props) {
-  const mediaById = new Map(media.map((item) => [item.id, item]));
+  const mediaById = new Map<string, RenderMedia>(media.map((item): [string, RenderMedia] => [item.id, item]));
   const cover = media.find((item) => item.usage_type === "COVER" && item.url);
   const attachments = media.filter((item) => item.usage_type !== "COVER" && item.url);
   return (
