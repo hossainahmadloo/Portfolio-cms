@@ -167,3 +167,11 @@ Do not merge to main or call this production-ready until:
 - The current rich text is an interim section-level HTML payload. The canonical Content Modeling addendum still calls for a versioned structured document owned by `content_blocks`; this migration must be completed before expanding the editor further.
 - Autosave, robust selection preservation across all browsers, keyboard/accessibility audit, automated tests and full editor-to-public visual verification remain open.
 - No local build/typecheck was run through the GitHub connector. Vercel deployment build is the next verification gate.
+
+## Legacy text editing follow-up — 2026-12-15
+
+- Fixed initial editor hydration to load legacy `content_data.text` and compose text-oriented legacy blocks in `sort_order` into the editable canvas when rich HTML does not yet exist.
+- Existing legacy block rows are retained; saving does not delete them.
+- Shared renderer now suppresses duplicated text-oriented legacy blocks when a rich HTML payload exists, while continuing to render image/image-caption/video records.
+- Live database currently has zero `content_blocks` rows. Compatibility code is present, but the populated legacy-block end-to-end path has not been exercised with a real fixture.
+- Latest code commit before documentation update: `f6fd78e9ee04899d0991fa4da769833d4e49b9fd`; Vercel Preview build must reach READY before this follow-up is considered deployed.
