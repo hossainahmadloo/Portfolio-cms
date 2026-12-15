@@ -77,3 +77,7 @@ No RAG pipeline, embedding, vector storage or re-index worker was implemented or
 The CMS now has an initial inline rich-text authoring surface. The current interim payload is section-level sanitized HTML plus plain-text fallback in `content_sections.content_data`; existing ordered legacy blocks remain separate and unchanged.
 
 If/when a live RAG pipeline is implemented, ingestion must preserve the section boundary, section title/order/visibility, sanitized text content, semantic headings/quotes/lists, and references to existing media. HTML markup must not be treated as opaque text. The planned migration to a versioned structured rich-text document in `content_blocks` must update the RAG parsing contract and re-index affected content. No live RAG pipeline or ingestion was changed by this editor update.
+
+## Legacy text compatibility update — 2026-12-15
+
+The editor can compose old `content_data.text` and text-oriented legacy block payloads into a single ordered writing canvas. If RAG ingestion is implemented, it must index the saved rich HTML as semantic text and avoid double-indexing the retained legacy text blocks when the section has a rich HTML payload. Legacy media records remain separate references. No live RAG ingestion or re-indexing was run.
