@@ -58,3 +58,10 @@ Media captions and descriptions are contextual content and may be indexed as tex
 A change to rich-text nodes, quote structure, slideshow items, media metadata, media references or ordering must trigger the appropriate re-index/update operation once indexing exists. Draft/private access rules continue to apply.
 
 **Implementation status remains documentation-only:** no live RAG ingestion, embedding, vector storage or re-index pipeline is asserted by this addendum.
+
+
+## Shared renderer implementation note — 2026-12-15
+
+The application now has one shared presentation component for the current public and preview content trees. This does not change RAG extraction, chunking, embeddings, vector storage or indexing triggers. If/when a live RAG pipeline is implemented, its extraction contract must continue to follow the semantic and identity requirements above rather than scraping rendered HTML.
+
+**Status remains documentation-only:** no live RAG pipeline exists or was changed as part of the renderer refactor.
