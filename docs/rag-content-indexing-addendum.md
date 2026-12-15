@@ -81,3 +81,7 @@ If/when a live RAG pipeline is implemented, ingestion must preserve the section 
 ## Legacy text compatibility update — 2026-12-15
 
 The editor can compose old `content_data.text` and text-oriented legacy block payloads into a single ordered writing canvas. If RAG ingestion is implemented, it must index the saved rich HTML as semantic text and avoid double-indexing the retained legacy text blocks when the section has a rich HTML payload. Legacy media records remain separate references. No live RAG ingestion or re-indexing was run.
+
+## Section media indexing contract — 2026-12-15
+
+The new `content_section_media` relation creates section-bound media references. Future RAG ingestion must preserve section identity/order/visibility, media role, media order, caption, description, alt text and source URL. Gallery images are independent ordered image references; video embeds are a separate media role and must not be chunked as gallery images. Section-level `gallery_layout` is presentation metadata and should not be treated as user-authored semantic text. No live RAG ingestion pipeline or index update was performed.
