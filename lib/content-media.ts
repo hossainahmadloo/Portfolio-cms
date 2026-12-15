@@ -10,13 +10,16 @@ export async function getContentMedia(contentId: string): Promise<RenderMedia[]>
 
   if (error || !links) return [];
 
-  return (await Promise.all(links.map(async (link: any) => {
+  const result: RenderMedia[] = [];
+  for (const link of links as any[]) {
     const asset = Array.isArray(link.media_assets) ? link.media_assets[0] : link.media_assets;
-    if (!asset) return null;
+    if (!asset) continue;
+
     const { data } = await supabase.storage
       .from("portfolio-media")
       .createSignedUrl(asset.storage_path, 3600);
-    return {
+
+    result.push({
       id: asset.id,
       file_name: asset.file_name,
       mime_type: asset.mime_type,
@@ -24,6 +27,7 @@ export async function getContentMedia(contentId: string): Promise<RenderMedia[]>
       caption: asset.caption,
       usage_type: link.usage_type,
       url: data?.signedUrl ?? null,
-    } satisfies RenderMedia;
-  }))).filter((item): item is RenderMedia => item !== null);
+    });
+  }
+  return result;
 }
