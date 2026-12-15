@@ -41,3 +41,20 @@ This UX change does not introduce a new content entity or a new chunking model. 
 The chip-based taxonomy UI changes only how selected taxonomy IDs are entered; it must not alter taxonomy IDs, relationships or the retrieval metadata contract.
 
 **Status remains documentation-only:** this addendum does not indicate that a live RAG ingestion or re-index pipeline exists.
+
+
+
+## Rich text and media indexing impact — approved requirements
+
+The editor enhancement does not change the rule that content blocks retain their identity and order. If/when a live RAG pipeline is implemented, extraction must preserve:
+- Text content and semantic boundaries between headings, subheadings, paragraphs and blockquotes.
+- Inline emphasis and links where useful as metadata/context; formatting marks must not cause duplicated text in chunks.
+- The parent content, section and block identity/order for every extracted text segment.
+- Image slideshow item order and the association between each image asset and its own caption/description/alt text.
+- Video block identity and its own caption/description, separately from image slideshow content.
+
+Media captions and descriptions are contextual content and may be indexed as text with a clear media-item relationship. Binary image/video data should not be treated as plain text. Any future visual/media understanding pipeline is a separate capability and must not be implied by this metadata requirement.
+
+A change to rich-text nodes, quote structure, slideshow items, media metadata, media references or ordering must trigger the appropriate re-index/update operation once indexing exists. Draft/private access rules continue to apply.
+
+**Implementation status remains documentation-only:** no live RAG ingestion, embedding, vector storage or re-index pipeline is asserted by this addendum.
