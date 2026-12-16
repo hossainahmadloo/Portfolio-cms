@@ -241,3 +241,219 @@ Build موفق، رفتار RLS، آپلود واقعی، restore، autosave ی�
 | تاریخ | تغییر |
 |---|---|
 | 2026-12-17 | ایجاد نسخه اولیه بر اساس یافته‌های ممیزی قبلی؛ هیچ کد، schema یا داده‌ای تغییر نکرده است. |
+
+
+---
+
+# Phase 0 — Re-baseline Results (2026-12-17)
+
+**Status:** Completed for the accessible code, live database metadata/data counts, Supabase advisors and current Vercel deployment records. Some repository-tree and browser-level checks remain explicitly blocked; see limitations below.
+
+## 0.1 Current baseline — live Supabase
+
+Project: `portfolio` / `cmqgbrzhgizpamzudyxr`  
+Region: `eu-west-2` · PostgreSQL 17.11 · status `ACTIVE_HEALTHY`
+
+### Data counts
+
+| Metric | Current result |
+|---|---:|
+| Active contents | 15 |
+| Soft-deleted contents | 1 |
+| Published contents | 7 |
+| Draft contents | 8 |
+| Published Articles | 4 |
+| Published Case Studies | 3 |
+| Draft Case Studies | 8 |
+| Content sections | 112 |
+| Content revisions | 43 |
+| Active media assets | 3 |
+| content_media links | 0 |
+| content_section_media links | 2 |
+| content_blocks rows | 0 |
+
+This confirms the previous live counts, with an important correction: there are **7 published records total**, not zero. The 15 active records consist of 7 published and 8 drafts. Do not infer the current titles or IDs from old sample-content notes.
+
+### Current media storage
+
+| Bucket | Visibility | Limit | MIME allowlist |
+|---|---|---:|---|
+| portfolio-media | Private | 20 MiB | JPEG, PNG, WebP, SVG, PDF |
+| portfolio-media-preview | Private | 50 MiB | JPEG, PNG, WebP, GIF, MP4, WebM, PDF |
+
+The Preview bucket is isolated at the Storage layer only. Both buckets use the same Supabase project/database. Storage object policies currently distinguish the two buckets and scope public reads to media referenced by published, non-deleted content and visible sections.
+
+### Schema and relation notes
+
+- The live `content_sections` table has 112 rows; `content_blocks` has 0 rows. Therefore no real block payload corpus exists in the database to validate legacy block conversion.
+- `content_section_media` has 2 rows and includes per-use `caption`, `description` and `alt_text` columns. One of the two current rows has alt text; neither has a caption.
+- `content_media` currently contains no rows and has no per-association alt/caption columns. A separate cover metadata requirement needs a product decision; the earlier broad claim that all section media lacks per-use metadata is not accurate.
+- Deleting a `content_sections` row cascades to `content_section_media`. This matters directly to the current revision restore implementation.
+- Admin database policies call `is_portfolio_admin()`, which checks `auth.jwt()->'app_metadata'->>'role' = 'admin'`. This matches the app's `requireAdmin()` role check. A full anonymous/non-admin/admin behavior test was not performed.
+
+## 0.2 Migration inventory — unresolved repository drift
+
+Supabase reports **10 applied migrations**:
+
+1. `20261014091136 create_kv_table_9cc30208`
+2. `20261214205311 initial_portfolio_cms`
+3. `20261214205452 secure_media_storage`
+4. `20261215060528 repair_public_media_asset_rls`
+5. `20261215075138 add_section_scoped_media`
+6. `20261215075315 allow_section_video_embed_without_asset`
+7. `20261215075523 public_section_media_access`
+8. `20261216091920 create_portfolio_media_preview_bucket`
+9. `20261216091936 allow_video_file_section_media`
+10. `20261216092406 restore_existing_section_media_role_constraint`
+
+The expected paths under `supabase/migrations/` for all 10 versioned SQL files returned GitHub 404. Repository code search did not surface those migration names. This is **not yet proof that no equivalent SQL files exist elsewhere in the repository**; a complete tracked-tree inventory is still required. Until that is done, migration reproducibility remains unresolved and no schema migration should be applied.
+
+## 0.3 Supabase Advisor — current findings
+
+### Security
+
+| Finding | Current result | Interpretation |
+|---|---|---|
+| RLS enabled, no policy | 1 table: `public.kv_store_9cc30208` | INFO; requests through RLS are denied by default. Determine whether this generated KV table is intentionally unused before changing it. |
+| Leaked-password protection | Disabled | WARN; real security hardening opportunity. |
+
+All 14 other public tables observed have RLS enabled and at least one policy. Admin write policies use `is_portfolio_admin()`. Public read policies are limited by published/visible content or explicitly public reference data. This source inspection does not replace role-based integration tests.
+
+### Performance
+
+| Finding | Current result | Interpretation |
+|---|---:|---|
+| Foreign keys without covering indexes | 9 | INFO; evaluate against query workload before adding indexes. |
+| Multiple permissive policies | 13 | WARN; primarily authenticated SELECT overlap between admin and public-read policies. This is a query-planning/performance warning, not proof of an authorization bypass. |
+| Unused indexes | 3 | INFO; all reported on `kv_store_9cc30208`. |
+| Duplicate indexes | 1 duplicate group | WARN; the same three KV key indexes are reported as identical. |
+
+Do not merge or delete policies/indexes just to silence Advisor. First preserve the intended access semantics and check usage/constraints.
+
+## 0.4 Code findings — verified against current branch source
+
+### A-01 — Restore is more dangerous than previously described
+**Updated status:** OPEN · **Confidence:** VERIFIED · **Severity:** CRITICAL
+
+The current `restoreRevision` in `app/admin/actions.ts`:
+- updates the content record;
+- deletes all current sections without checking the delete result;
+- recreates sections with new IDs;
+- recreates blocks with new IDs;
+- does not snapshot or restore `content_section_media`, `content_media`, `content_taxonomies` or `content_relations`.
+
+Because `content_section_media.section_id` uses ON DELETE CASCADE, deleting the sections also deletes their media associations. The revision snapshot helper includes the content row, sections and blocks only. Thus restore can lose section-media links even if the remaining steps succeed. Restore is not transactional, does not preserve section/block identity, and can leave partial state after failure.
+
+**Acceptance criteria are expanded:** restore must atomically restore the explicitly defined revision scope, including media associations and any other in-scope relationships; no current associations may disappear silently; stable IDs must be preserved where the data model requires it; failures must roll back fully.
+
+### A-02 — Revision insertion error is ignored
+**Updated status:** OPEN · **Confidence:** VERIFIED · **Severity:** HIGH
+
+`recordRevision` in `app/admin/actions.ts` awaits the insert but does not inspect its returned error. It also does not check errors from its preceding content/section/revision-number reads. A save can therefore continue without proving that the revision snapshot exists.
+
+### A-03 — Save currently publishes content
+**Updated status:** OPEN · **Confidence:** VERIFIED · **Severity:** CRITICAL
+
+Two independent code paths confirm the issue:
+- `app/admin/[id]/page.tsx` sends a hidden `publication_status=PUBLISHED` field and labels the primary action «ذخیره و انتشار محتوا».
+- `saveContent` in `app/admin/actions.ts` hardcodes `publication_status: "PUBLISHED"`, sets `published_at`, revalidates the public route and redirects to the public content URL.
+
+This conflicts with the documented Draft-first creation workflow and the PRD's separation of publication controls under Advanced Settings. It is not a stale finding. The desired product transition must be approved and documented before code changes.
+
+### A-04 — Rich-text document contract is not versioned
+**Updated status:** OPEN · **Confidence:** VERIFIED for implementation; product/schema decision still open · **Severity:** MEDIUM (reduced from High)
+
+The current `SectionRichEditor` saves `{ html, text }` into `content_sections.content_data`. It can convert legacy `content_blocks` to HTML for initial display, but there are zero live block rows to validate conversion. Content Modeling describes a hybrid section/block model and explicitly leaves the allocation of `content_data` versus `content_blocks` for later resolution. Therefore this is an unresolved contract/versioning decision, not proven live data corruption or a confirmed schema violation. Define the canonical authoring payload and backward-compatibility policy before migration.
+
+### A-05 — Legacy block editing and ordering are incomplete
+**Updated status:** OPEN · **Confidence:** VERIFIED · **Severity:** MEDIUM (reduced from High)
+
+The current authoring UI is no longer a raw JSON editor for the main writing path; it is a rich-text HTML editor. Legacy blocks are converted to HTML for display, but the current editor does not provide complete per-block edit/reorder controls. There are currently zero live block rows, so impact on existing user content is not established. Treat structured-block CRUD as a follow-on decision after A-04, not as an urgent destructive migration.
+
+### A-06 — No autosave
+**Updated status:** OPEN · **Confidence:** VERIFIED · **Severity:** MEDIUM
+
+The current editor submits through explicit form actions. No debounce/autosave flow or durable unsaved-state indicator was found in the inspected editor source. Autosave must remain separate from Publish.
+
+### A-07 — Upload and replacement can leave inconsistent media state
+**Updated status:** OPEN · **Confidence:** VERIFIED · **Severity:** HIGH
+
+The current contextual uploader confirms two failure windows:
+- TUS upload completes in Storage before the `media_assets` insert. If metadata insertion fails, an untracked Storage object can remain.
+- For cover replacement, the old COVER association is deleted before the new association is inserted. If the new insert fails, the previous cover association has already been lost.
+
+The removal action also removes the Storage object before soft-deleting the DB metadata row; a DB failure can leave metadata pointing at a missing object. These flows need a compensating/transactional design and failure-path tests.
+
+### A-08 — Per-use media metadata
+**Updated status:** DEFERRED pending product requirement · **Confidence:** VERIFIED
+
+The previous blanket finding is inaccurate for section media: `content_section_media` already stores `caption`, `description` and `alt_text` per association. `content_media` (cover/content-level relation) does not. Keep this item deferred until the product explicitly requires per-cover/per-content association metadata.
+
+### A-09 — Migration history versus repository files
+**Updated status:** OPEN · **Confidence:** NEEDS_RECHECK · **Severity:** CRITICAL
+
+Ten migrations are applied in Supabase, while the expected `supabase/migrations/` paths are absent (404). Full repository tree inspection is still required to determine whether SQL files exist elsewhere. No migration execution or schema repair is permitted until the discrepancy is explained.
+
+### A-10 — RLS and permissive policy warnings
+**Updated status:** OPEN · **Confidence:** VERIFIED for policy inventory; runtime authorization untested · **Severity:** MEDIUM (reduced from Critical)
+
+The earlier “one table without policies” finding refers specifically to `kv_store_9cc30208`, an RLS-enabled generated KV table with no policies. This means RLS denies access through ordinary API roles; it is not evidence of an open table. The other public tables have policies. The 13 permissive-policy warnings arise from overlapping admin and public SELECT policies for authenticated users; this is a performance warning and not, by itself, a security vulnerability. Verify the KV table's purpose and test all three roles before changing policies.
+
+### A-11 — Leaked-password protection
+**Updated status:** OPEN · **Confidence:** VERIFIED by current Advisor · **Severity:** HIGH
+
+Supabase Security Advisor currently reports leaked-password protection disabled. Do not toggle it during this read-only phase; review the Auth setting and test impact before a separately approved change.
+
+### A-12 — Index recommendations
+**Updated status:** OPEN · **Confidence:** VERIFIED by current Advisor · **Severity:** MEDIUM
+
+Advisor currently reports 9 unindexed foreign keys, 3 unused indexes and one duplicate index group. The three unused/duplicate indexes are on `kv_store_9cc30208`. No index changes were made. Assess actual query plans and constraints after migration inventory is resolved.
+
+### A-13 — Content list is capped at 100 and has no search/filter
+**Updated status:** OPEN · **Confidence:** VERIFIED · **Severity:** MEDIUM
+
+`app/admin/_components/content-list.tsx` queries up to 100 contents and calculates status counters from only those returned rows. It has no search, filter or pagination. `app/admin/media/page.tsx` also limits the media library to 100 rows, although it does provide a filename/alt-text query. The CMS content list needs server-side pagination and accurate total counts.
+
+### A-14 — Browser UI and accessibility verification
+**Updated status:** OPEN · **Confidence:** VERIFIED as a test gap · **Severity:** MEDIUM
+
+Source-level review is not a visual or accessibility audit. No authenticated browser session, viewport matrix, keyboard-only run or screen-reader check was performed in this phase.
+
+### A-15 — Automated test coverage
+**Updated status:** OPEN · **Confidence:** VERIFIED for package scripts; test tree inventory incomplete · **Severity:** HIGH
+
+`package.json` exposes `build`, `lint` and `typecheck`; it defines no test script. No automated test command is available from the package scripts. Full repository test-file/CI inventory remains to be completed.
+
+### A-16 — Deprecated editing API
+- **Severity:** Medium | **Status:** OPEN | **Confidence:** VERIFIED
+- **Evidence:** `app/admin/_components/section-rich-editor.tsx` uses `document.execCommand` for formatting and insertion. This browser API is deprecated and provides limited control over structured editing and cross-browser behavior.
+- **Solution/Dependencies:** Decide the canonical document format under A-04, then select an editor approach compatible with it. Avoid replacing the editor before the content contract is approved.
+- **Acceptance:** formatting, selection, links, paste, undo/redo, keyboard behavior and RTL are covered by browser tests; stored content remains compatible.
+
+## 0.5 Vercel deployment baseline
+
+- Current branch Preview deployment returned: `READY`, commit `e0043ea18ea8e52eda4f663a132a6b31e14617ea`, URL `https://portfolio-1cg8qse03-ahmadloo.vercel.app`.
+- The audit-plan documentation commit was created after that deployment. Therefore the Preview deployment is not an exact build of the latest documentation commit, although the application source may be unchanged.
+- The latest Production-target deployment record returned `ERROR` for commit `bb0ecf60b9e02faf976ea663372b9574a7cea870` with `npm install` exit code 1. This is a failed deployment record; it does not by itself prove whether an older Production deployment remains live or unavailable. No Production deployment was triggered or changed.
+- No authenticated browser verification was performed against Preview or Production.
+
+## 0.6 Phase 0 limitations and remaining checks
+
+1. GitHub file fetches for the ten expected `supabase/migrations/` files returned 404; complete tracked repository tree inventory is still needed to rule out alternate locations.
+2. Runtime role simulation for anonymous, authenticated non-admin and admin has not been run.
+3. No authenticated browser session was available for editor, media, responsive or accessibility testing.
+4. No local integration database was used; transactional failure injection and migration replay remain untested.
+5. The latest Vercel Production-target record is failed; current live domain behavior was not verified.
+
+## 0.7 Phase 0 decision
+
+**Phase 0 is substantially complete for source code, live schema/data metadata, Advisor findings and deployment records.** It is not fully closed for migration-file discovery, role-based runtime tests or browser verification. These are explicit blockers, not assumptions.
+
+Recommended order for the next implementation phase:
+1. Resolve A-09 migration reproducibility before any schema change.
+2. Approve the intended Draft/Save/Preview/Publish state model (A-03) before changing the editor workflow.
+3. Design revision snapshot scope and atomic restore (A-01/A-02), including media associations.
+4. Address upload consistency (A-07).
+5. Only then proceed to the editor contract, autosave and broader UX improvements.
+
+No code, database schema, data rows, Storage objects, policies, Auth settings or deployments were changed during Phase 0.
