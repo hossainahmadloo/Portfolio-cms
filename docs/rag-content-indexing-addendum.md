@@ -88,3 +88,8 @@ The new `content_section_media` relation creates section-bound media references.
 
 ### Contextual media metadata update
 Per-section media references now allow edits to alt text, caption, description and order without changing the shared media asset. Future retrieval ingestion should use the contextual reference metadata associated with the section, not assume the shared asset caption is the only descriptive text.
+
+
+## Sample Article indexing boundary — 2026-12-16
+
+Four sample Article records have been seeded as DRAFT for CMS authoring and private preview. If a live RAG pipeline is implemented later, these drafts must not enter any public retrieval/index namespace. Any private/admin indexing must remain separately authorized and explicitly scoped; no such pipeline was created or run for these samples. If the owner approves and publishes a sample after editing, re-index only that approved published revision and preserve its content/section identity and revision boundary.
