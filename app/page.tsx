@@ -11,13 +11,14 @@ type PublicCard = {
   subtitle: string | null;
   published_at: string | null;
   coverUrl?: string | null;
+  coverAlt?: string | null;
 };
 
 async function getPublishedContent(contentType: "ARTICLE" | "CASE_STUDY", limit: number) {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("contents")
-    .select("id,title,slug,excerpt,subtitle,published_at,content_media(usage_type,media_assets(bucket_id,storage_path,mime_type))")
+    .select("id,title,slug,excerpt,subtitle,published_at,content_media(usage_type,media_assets(bucket_id,storage_path,mime_type,alt_text))")
     .eq("content_type", contentType)
     .eq("publication_status", "PUBLISHED")
     .is("deleted_at", null)
@@ -33,11 +34,12 @@ async function getPublishedContent(contentType: "ARTICLE" | "CASE_STUDY", limit:
     const coverLink = (row as any).content_media?.find((link: any) => link.usage_type === "COVER");
     const asset = Array.isArray(coverLink?.media_assets) ? coverLink.media_assets[0] : coverLink?.media_assets;
     let coverUrl: string | null = null;
+    let coverAlt: string | null = asset?.alt_text ?? null;
     if (asset?.storage_path && asset?.bucket_id) {
       const { data: signed } = await supabase.storage.from(asset.bucket_id).createSignedUrl(asset.storage_path, 3600);
       coverUrl = signed?.signedUrl ?? null;
     }
-    cards.push({ ...(row as any), coverUrl });
+    cards.push({ ...(row as any), coverUrl, coverAlt });
   }
   return cards;
 }
@@ -49,7 +51,7 @@ function ContentCard({ item, kind, index = 0 }: { item: PublicCard; kind: "artic
 
   return (
     <article className={`home-content-card ${kind}-card ${kind === "article" && index === 0 ? "is-featured" : ""}`}>
-      {item.coverUrl && <Link className="home-card-cover" href={`/content/${item.slug}`} aria-label={`مشاهده ${item.title}`}><img src={item.coverUrl} alt="" loading="lazy" /></Link>}
+      {item.coverUrl && <Link className="home-card-cover" href={`/content/${item.slug}`} aria-label={`مشاهده ${item.title}`}><img src={item.coverUrl} alt={item.coverAlt || item.title} loading="lazy" /></Link>}
       <div className="home-card-topline">
         <span className="home-card-type">{kind === "article" ? "یادداشت" : "مطالعه موردی"}</span>
         <span className="home-card-index">{String(index + 1).padStart(2, "0")}</span>
