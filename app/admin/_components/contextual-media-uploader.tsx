@@ -2,7 +2,6 @@
 
 import { useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { recordMediaUploadRevision } from "../actions";
 import * as tus from "tus-js-client";
 
 const MAX_BYTES = 50 * 1024 * 1024;
@@ -60,7 +59,10 @@ export default function ContextualMediaUploader({ contentId, sectionId, usage }:
       for (let index = 0; index < selected.length; index++) {
         const file = selected[index];
         const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-");
-        const objectName = user.id + "/upload-" + file.lastModified + "-" + file.size + "-" + safeName;
+        const fingerprintKey = "portfolio-upload:" + user.id + ":" + file.name + ":" + file.size + ":" + file.lastModified;
+        const existingObjectName = window.localStorage.getItem(fingerprintKey);
+        const objectName = existingObjectName || (user.id + "/" + crypto.randomUUID() + "-" + safeName);
+        if (!existingObjectName) window.localStorage.setItem(fingerprintKey, objectName);
         await new Promise<void>((resolve, reject) => {
           const upload = new tus.Upload(file, {
             endpoint: "https://cmqgbrzhgizpamzudyxr.storage.supabase.co/storage/v1/upload/resumable",
@@ -72,7 +74,7 @@ export default function ContextualMediaUploader({ contentId, sectionId, usage }:
             removeFingerprintOnSuccess: true,
             onError: reject,
             onProgress: (uploaded, total) => setProgress(Math.round((index + uploaded / total) / selected.length * 100)),
-            onSuccess: () => resolve(),
+            onSuccess: () => { window.localStorage.removeItem(fingerprintKey); resolve(); },
           });
           upload.findPreviousUploads().then((previous) => {
             if (previous.length) upload.resumeFromPreviousUpload(previous[0]);
@@ -117,7 +119,6 @@ export default function ContextualMediaUploader({ contentId, sectionId, usage }:
           }
         }
       }
-      const revisionForm = new FormData(); revisionForm.set("content_id", contentId); await recordMediaUploadRevision(revisionForm);
       setMessage(usage === "COVER" ? "تصویر کاور ذخیره شد." : "رسانه در همین سکشن ذخیره شد.");
       if (inputRef.current) inputRef.current.value = "";
       window.location.reload();
