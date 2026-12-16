@@ -18,7 +18,7 @@ export default function MediaUploader(){
   try{
    const supabase=createClient();const {data:{user}}=await supabase.auth.getUser();const {data:{session}}=await supabase.auth.getSession();
    if(!user||!session)throw new Error("نشست ورود معتبر نیست.");
-   const path=user.id+"/"+crypto.randomUUID()+"-"+file.name.replace(/[^a-zA-Z0-9._-]/g,"-");
+   const path=user.id+"/upload-"+file.lastModified+"-"+file.size+"-"+file.name.replace(/[^a-zA-Z0-9._-]/g,"-");
    await new Promise<void>((resolve,reject)=>{
     const task=new tus.Upload(file,{endpoint:"https://cmqgbrzhgizpamzudyxr.storage.supabase.co/storage/v1/upload/resumable",retryDelays:[0,3000,5000,10000,20000],headers:{authorization:"Bearer "+session.access_token,apikey:process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY??""},metadata:{bucketName:"portfolio-media-preview",objectName:path,contentType:file.type,cacheControl:"3600"},chunkSize:6*1024*1024,uploadDataDuringCreation:true,removeFingerprintOnSuccess:true,onError:reject,onProgress:(sent,total)=>setProgress(Math.round(sent/total*100)),onSuccess:()=>resolve()});
     task.findPreviousUploads().then(previous=>{if(previous.length)task.resumeFromPreviousUpload(previous[0]);task.start();}).catch(reject);
