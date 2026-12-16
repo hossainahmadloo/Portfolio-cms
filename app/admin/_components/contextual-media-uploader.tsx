@@ -104,7 +104,7 @@ export default function ContextualMediaUploader({ contentId, sectionId, usage }:
           if (error) throw error;
         } else if (sectionId) {
           const role = file.type.startsWith("image/") ? (selected.length > 1 ? "GALLERY_IMAGE" : "SINGLE_IMAGE")
-            : file.type.startsWith("video/") ? "VIDEO_FILE" : "ATTACHMENT";
+            : "ATTACHMENT";
           const { error } = await supabase.from("content_section_media").insert({
             section_id: sectionId,
             media_id: asset.id,
