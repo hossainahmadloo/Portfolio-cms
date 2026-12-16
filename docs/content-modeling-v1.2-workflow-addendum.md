@@ -211,11 +211,11 @@ The shared `media_assets` record remains the canonical file metadata record. Its
 - Public cards resolve the related asset's `bucket_id` and `storage_path`, then create a signed URL from that bucket.
 
 ### Section media association
-`content_section_media` remains the per-section association and stores contextual `media_role`, order, caption, description, alt text and optional source URL. Its supported role constraint is extended additively to include `ATTACHMENT` for uploaded video assets, distinguished by MIME type, while retaining `SINGLE_IMAGE`, `GALLERY_IMAGE`, `VIDEO_EMBED` and `ATTACHMENT`.
+`content_section_media` remains the per-section association and stores contextual `media_role`, order, caption, description, alt text and optional source URL. Its existing role constraint is unchanged and allows `SINGLE_IMAGE`, `GALLERY_IMAGE`, `VIDEO_EMBED` and `ATTACHMENT`. Uploaded videos reuse `ATTACHMENT`; the renderer distinguishes MP4/WebM from PDF by MIME type. No database role migration is required.
 
 - `SINGLE_IMAGE`: one image association.
 - `GALLERY_IMAGE`: ordered image associations; `content_sections.content_data.gallery_layout` stores `GRID` or `SLIDESHOW` presentation.
-- `ATTACHMENT` for uploaded video assets, distinguished by MIME type: uploaded MP4/WebM asset rendered with the native HTML video player.
+- `ATTACHMENT`: PDF remains a downloadable link; MP4/WebM is rendered with the native HTML video player based on MIME type.
 - `VIDEO_EMBED`: existing validated YouTube/Vimeo URL association; legacy behavior is preserved.
 - `ATTACHMENT`: uploaded PDF association.
 
