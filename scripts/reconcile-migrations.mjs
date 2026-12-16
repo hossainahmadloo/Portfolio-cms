@@ -10,7 +10,7 @@ import path from "node:path";
 import process from "node:process";
 
 const VERSION_RE = /^\d{14}$/;
-const MIGRATION_FILE_RE = /^(\d{14})_(.+)\.sql$/i;
+const MIGRATION_FILE_RE = /^(\\d{12}|\\d{14})_(.+)\\.sql$/i;
 
 function normalizeName(value = "") {
   return String(value)
