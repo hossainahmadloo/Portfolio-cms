@@ -257,3 +257,25 @@ Four Persian sample Articles have been created in the live content store to popu
 **Scope:** This is seed content using the existing Article template and current section rich-text payload. No new content type, field, block type, database table or migration is introduced. The homepage continues to list published Articles only; draft samples remain available through authenticated CMS preview. This avoids exposing unapproved sample copy on the public production site.
 
 **Acceptance:** Verify all four drafts appear in the Article CMS list, can be opened in the editor and private preview, and remain absent from the anonymous public homepage and public content routes.
+
+
+## 8. Contextual media authoring and cover management — approved implementation scope
+
+- Case Study and Article editors expose a dedicated cover-image upload control. A cover is a single image association with `usage_type = COVER`; replacing a cover removes the previous COVER association while preserving the underlying media asset and any other references.
+- Cover images are rendered on the public homepage cards for published Articles and Case Studies. If no cover is associated or a signed URL cannot be created, the card falls back to its text-only layout.
+- Media upload is available inside every section's writing area. The author does not need to leave the section or select an existing item from the Media Library for the normal authoring flow.
+- Supported new upload formats are JPEG, PNG, WebP, GIF, MP4, WebM and PDF. Browser-native playback is used for MP4/WebM; arbitrary file formats are not promised to render in-browser.
+- Maximum size is 50 MiB per file. The Preview environment uses a separate private Storage bucket, `portfolio-media-preview`; the existing `portfolio-media` bucket is not changed by this feature.
+- Uploads use Supabase TUS resumable upload with progress feedback and retry delays. Files are uploaded sequentially when multiple files are selected. Multiple selected images are associated as gallery items and use slideshow layout by default.
+- Section media roles include `SINGLE_IMAGE`, `GALLERY_IMAGE`, `VIDEO_FILE`, `VIDEO_EMBED` and `ATTACHMENT`. Existing media records and their bucket assignments remain valid.
+- Section cards are collapsible. Initially only the first section is open; after saving a section, that section is reopened. A single “افزودن سکشن” action creates a new rich-text section, then focuses it after redirect.
+- Advanced content metadata remains behind the Advanced Settings disclosure. The rich-text insert control is an icon button with an accessible label.
+
+### Acceptance criteria
+1. Reject files above 50 MiB before transfer and enforce the same cap at the Storage bucket.
+2. Reject MIME types outside the explicit allowlist; do not describe this as support for “all formats”.
+3. Upload an image, video or PDF from within a section and associate it with that section without opening Media Library.
+4. Upload multiple images and render them in a slideshow on public content and preview.
+5. Upload/replace a cover and show it on the relevant homepage card after publication.
+6. Existing content IDs, media IDs and existing `portfolio-media` objects remain unchanged.
+7. Do not promote the Preview bucket or Preview implementation to Production without a separate approval and environment migration.
