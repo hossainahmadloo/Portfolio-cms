@@ -277,3 +277,34 @@ Do not merge to main or call this production-ready until:
 - Vercel build logs confirm dependency installation, successful Next.js compilation, TypeScript completion, static page generation and deployment completion.
 - No Production target or alias promotion was used.
 - The exact content route could not be inspected with the available unauthenticated web fetch. Therefore the specific stored image has not yet been confirmed in a real browser session. Lint and browser E2E are also not verified. Do not mark the issue fully closed until the affected content is opened in a browser and the inline image is visually confirmed.
+
+
+---
+
+# CMS Hardening — Phase 1 Status (2026-12-17)
+
+**Development branch:** `feat/migration-reconciliation-tool`  
+**Status:** Planning and evidence synchronization committed; application/schema implementation has not started.
+
+## Verified blockers
+- Migration inventory remains 10 applied database versions versus 3 tracked SQL files. No historical equivalence has been inferred.
+- Existing revision snapshots omit media, taxonomy and relation associations.
+- Save currently publishes; restore is non-transactional and incomplete; public routes read mutable working tables.
+- Preview and Production currently share the Supabase database. Do not seed test data there.
+- No application code, database schema, data rows, Storage objects, policies, Auth settings or deployments were changed in this phase.
+
+## Synchronized source documents
+- `docs/content-modeling-v1.2-fa-updated.md`: added the revision completeness, published snapshot and editor architecture contract.
+- `docs/prd-v1.2-fa-single-language-updated.md`: added Save/Preview/Publish separation, revision integrity, editor requirements and acceptance criteria.
+- `docs/phase-1-cms-hardening-plan.md`: added the execution sequence, verified findings, test-data boundary and blockers.
+
+## Implementation order
+1. Reconcile migration history and define a reproducible bootstrap/adoption strategy.
+2. Establish an isolated Supabase development database before creating test fixtures.
+3. Implement the published read model and transactional revision/publish/restore operations.
+4. Migrate public routes and Storage access to the published read model.
+5. Refactor Article and Case Study editors incrementally with backward compatibility.
+6. Review duplicate indexes, policy overlap and FK indexes only after usage and semantics are verified.
+
+## Change safety
+All document changes are on the development branch. No merge, Production migration, Production data change or deployment was performed. RAG indexing behavior was not changed; therefore no RAG re-indexing was performed or claimed.
