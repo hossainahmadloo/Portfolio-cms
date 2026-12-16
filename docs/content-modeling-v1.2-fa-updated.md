@@ -920,3 +920,25 @@ The existing `media_assets.bucket_id` identifies the Storage bucket for each fil
 - Existing `content_media` associations and legacy section media remain readable.
 - Existing assets default to `portfolio-media`; all new Preview uploads store `bucket_id = portfolio-media-preview`.
 - RAG indexing and retrieval contracts do not change in this update; no RAG ingestion is performed.
+
+
+---
+
+## اصلاح قرارداد نمایش پیوست‌های رسانه‌ای — 2026-12-16
+
+### قاعده رندر
+نقش رسانه (`media_role`) مشخص می‌کند فایل از چه مسیر محتوایی به سکشن متصل شده است؛ اما به‌تنهایی نوع نمایش را تعیین نمی‌کند. رندرکننده باید ترکیب نقش رسانه و MIME را بررسی کند:
+
+| شرط MIME | نمایش مورد انتظار |
+|---|---|
+| `image/*` | تصویر درون‌صفحه‌ای با متن جایگزین و کپشن |
+| `video/*` | پخش‌کننده بومی ویدئو |
+| `application/pdf` و سایر انواع | لینک فایل |
+
+این قاعده برای پیوست‌های سکشن با نقش `ATTACHMENT` و پیوست‌های سطح محتوا اعمال می‌شود. مسیرهای اختصاصی `COVER`، `SINGLE_IMAGE` و `GALLERY_IMAGE` همچنان حفظ می‌شوند.
+
+### اثر بر مدل داده
+- هیچ جدول، ستون، Constraint یا رابطه جدیدی لازم نیست.
+- `media_assets.mime_type` منبع تشخیص نوع فایل است.
+- شناسه‌های موجود `media_assets` و ارتباط‌های `content_media` و `content_section_media` بدون تغییر حفظ می‌شوند.
+- این تغییر صرفاً قرارداد نمایش فرانت‌اند است و رفتار بازیابی/ایندکس RAG را تغییر نمی‌دهد.
