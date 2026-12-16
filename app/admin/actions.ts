@@ -101,15 +101,6 @@ export async function restoreRevision(form:FormData){
  revalidatePath("/");revalidatePath("/admin/"+contentId);redirect("/admin/"+contentId+"?saved=restored");
 }
 
-export async function recordMediaUploadRevision(form:FormData){
- const s=await requireAdmin();const contentId=String(form.get("content_id")||"");const path=await contentEditorPath(s,contentId);
- const {data:content}=await s.from("contents").select("id,slug").eq("id",contentId).is("deleted_at",null).maybeSingle();
- if(!content)return {ok:false};
- await recordRevision(s,contentId,"MANUAL_SAVE","بارگذاری یا تغییر رسانه از ویرایشگر");
- revalidatePath(path);revalidatePath("/");if(content.slug)revalidatePath("/content/"+content.slug);
- return {ok:true};
-}
-
 export async function attachMedia(form:FormData){
  const s=await requireAdmin();const contentId=String(form.get("content_id")||"");const mediaId=String(form.get("media_id")||"");const usage=String(form.get("usage_type")||"BODY");
  const {error}=await s.from("content_media").upsert({content_id:contentId,media_id:mediaId,usage_type:usage},{onConflict:"content_id,media_id,usage_type"});
