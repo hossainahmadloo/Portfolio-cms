@@ -244,3 +244,13 @@ Do not merge to main or call this production-ready until:
 - A temporary additive role constraint was reverted. The live `content_section_media` role constraint is back to its original allowed values; video uploads reuse `ATTACHMENT` and are rendered by MIME type.
 - No content rows, existing media objects, IDs or production bucket settings were changed by the media workflow implementation.
 - The Preview bucket remains in the same Supabase project, so the database itself is shared; this is not full environment isolation.
+
+
+## Latest Preview build verification — 2026-12-16
+
+- Preview deployment for commit `0944fa372f34d9ce0bc1c14e45b52a9e8e18e2dd` reached `READY`.
+- Preview URL: https://portfolio-qyct1daua-ahmadloo.vercel.app
+- Vercel build log confirms dependency installation, Next.js compilation, TypeScript completion, static page generation and deployment completion.
+- This is a Preview deployment only. No Production deployment or Production alias promotion was performed.
+- Lint and authenticated browser end-to-end workflows were not run. Upload progress/resume, actual 50 MiB boundary, cover replacement, slideshow ordering, video playback and anonymous-vs-admin Storage access still require runtime verification.
+- The branch build passing does not establish those behaviors as fully tested.
