@@ -199,3 +199,29 @@ The sample subjects are:
 All four records must remain DRAFT until the owner reviews the copy. Their titles, summaries and body content are illustrative editorial drafts derived from project discussion themes; they are not evidence of completed, previously published articles. Preserve their content IDs and slugs during editing. Do not include these drafts in public queries or any public index.
 
 The current article template provides one required rich-text body section. Article-specific extension fields described by the canonical model (author name, calculated reading time and featured state) are still separate implementation requirements; these sample records do not claim those fields have been implemented.
+
+
+## 7. Media and cover data model extension
+
+The shared `media_assets` record remains the canonical file metadata record. Its existing `bucket_id` identifies the Storage bucket for that object; readers must not assume every asset lives in `portfolio-media`. Existing rows default to and remain in `portfolio-media`.
+
+### Cover association
+- A cover is represented through `content_media` with `usage_type = COVER`.
+- The editor enforces one active cover association per content item when replacing a cover. The old media asset is retained; only the association is replaced.
+- Public cards resolve the related asset's `bucket_id` and `storage_path`, then create a signed URL from that bucket.
+
+### Section media association
+`content_section_media` remains the per-section association and stores contextual `media_role`, order, caption, description, alt text and optional source URL. Its supported role constraint is extended additively to include `VIDEO_FILE`, while retaining `SINGLE_IMAGE`, `GALLERY_IMAGE`, `VIDEO_EMBED` and `ATTACHMENT`.
+
+- `SINGLE_IMAGE`: one image association.
+- `GALLERY_IMAGE`: ordered image associations; `content_sections.content_data.gallery_layout` stores `GRID` or `SLIDESHOW` presentation.
+- `VIDEO_FILE`: uploaded MP4/WebM asset rendered with the native HTML video player.
+- `VIDEO_EMBED`: existing validated YouTube/Vimeo URL association; legacy behavior is preserved.
+- `ATTACHMENT`: uploaded PDF association.
+
+### Storage constraints
+- Preview uploads use the private `portfolio-media-preview` bucket.
+- Per-object maximum: 52,428,800 bytes (50 MiB).
+- MIME allowlist: `image/jpeg`, `image/png`, `image/webp`, `image/gif`, `video/mp4`, `video/webm`, `application/pdf`.
+- The existing `portfolio-media` bucket and all existing media references remain intact. New code resolves each asset through `media_assets.bucket_id`.
+- TUS resumable transfer is an upload transport concern; it does not change the content model or permit files beyond the bucket-level size cap.
