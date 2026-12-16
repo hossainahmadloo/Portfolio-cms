@@ -942,3 +942,113 @@ The existing `media_assets.bucket_id` identifies the Storage bucket for each fil
 - `media_assets.mime_type` منبع تشخیص نوع فایل است.
 - شناسه‌های موجود `media_assets` و ارتباط‌های `content_media` و `content_section_media` بدون تغییر حفظ می‌شوند.
 - این تغییر صرفاً قرارداد نمایش فرانت‌اند است و رفتار بازیابی/ایندکس RAG را تغییر نمی‌دهد.
+
+
+---
+
+# Addendum — Revision, Publication Safety & Editor Architecture (2026-12-17)
+
+**Status:** Approved implementation direction; not yet implemented in code or database.
+**Compatibility rule:** Additive changes only. Existing content IDs, section IDs, block IDs, media references and historical revisions must be preserved unless an explicitly reviewed restore operation changes the working copy.
+
+## 16.1 Separate working content from published content
+
+The current application edits the same `contents` and `content_sections` records that the public website reads. This means saving changes to an already published item can alter its public representation before an explicit publish action.
+
+To prevent this without replacing the CMS tables, introduce an additive published read model:
+
+### `content_publications` — immutable public snapshot pointer
+
+| Field | Type | Purpose |
+|---|---|---|
+| `id` | UUID | Publication record ID |
+| `content_id` | UUID / FK, unique | Content represented by the publication |
+| `revision_id` | UUID / FK | Revision that was explicitly published |
+| `snapshot` | JSONB | Complete immutable public snapshot |
+| `is_public` | Boolean | Whether this snapshot is currently publicly readable |
+| `published_at` | Timestamp | Explicit publication time |
+| `created_at` | Timestamp | Record creation |
+| `updated_at` | Timestamp | Last publication pointer update |
+
+The public website must read published content from this table, not from mutable working rows. The snapshot must contain all data required to render the public page: content metadata, ordered sections, ordered blocks, template version reference, media associations and the media metadata needed to resolve referenced files, taxonomy references and content relations that are part of the public experience.
+
+The existing content tables remain the CMS working model. They are not replaced.
+
+### Publication rules
+
+1. Creating content creates a Draft; it does not create a public snapshot.
+2. Saving content or sections never publishes.
+3. Editing an already published item updates the working copy and records a revision; the existing public snapshot remains unchanged.
+4. Preview reads the working copy and remains private.
+5. Publish is a separate, explicit action. It creates a complete revision and atomically replaces the public snapshot.
+6. Archive/unpublish/soft-delete must make the publication non-public without deleting its historical snapshot.
+7. Public read policies for mutable working tables must only be removed after every public route has moved to the published read model and has passed access tests.
+
+## 16.2 Revision contract
+
+A revision is an immutable, reconstructable snapshot of one content item at a point in time.
+
+A complete new-format snapshot includes:
+- `contents` fields required to reconstruct the content;
+- ordered `content_sections`, retaining stable section IDs and source-definition references;
+- ordered `content_blocks`, retaining stable block IDs;
+- `content_media` and `content_section_media` associations, including role, order, caption, description, alt text and source URL;
+- taxonomy associations;
+- content relations that are in the defined revision scope;
+- template version reference and publication metadata.
+
+Rules:
+1. Revision numbers are allocated transactionally while locking the parent content row; concurrent saves must not produce duplicate numbers.
+2. A content mutation and its revision insert must succeed or fail together.
+3. A failed revision insert must never be silently ignored.
+4. Existing revisions are immutable. New behavior must not rewrite old snapshots in place.
+5. `based_on_revision_id` identifies the source revision for a restore or an explicitly branched working copy.
+6. Restore applies a selected snapshot to the working copy in one database transaction and creates a new `RESTORE` revision.
+7. Restore never changes the currently published snapshot. Republishing requires a separate explicit action.
+8. Legacy snapshots that do not contain the full required scope must be identified as legacy and must not be presented as safely restorable. The current 43 revisions are known to omit media, taxonomy and relation associations from their snapshot payload.
+9. Snapshot scope and revision type are separate concepts: `revision_type` describes the event; publication state is represented by the publication read model.
+
+## 16.3 Content Editor architecture
+
+The editor is a set of type-aware authoring workflows over the existing content model, not one generic form and not a CMS rewrite.
+
+**Shared editor shell**
+- Save state, unsaved-change indicator, preview, revision history and publication controls.
+- Shared media, taxonomy and relation components.
+- Shared validation, error feedback, keyboard and RTL conventions.
+
+**Case Study editor**
+- Uses the selected immutable template version as the source for initial section definitions.
+- Uses typed section editors based on `section_type` and the section's configuration.
+- Keeps section ordering, visibility, required state and media associations explicit.
+- Does not expose raw JSON as the normal authoring interface.
+
+**Article editor**
+- Uses ordered content blocks as the canonical structured body.
+- Supports the block types defined in the database contract.
+- Provides block insertion, editing, reordering and removal.
+- A compatibility adapter must continue to read existing `content_data.html` / `content_data.text` content until a tested conversion is approved.
+- No existing content is bulk-converted or deleted as part of the editor refactor.
+
+**Editor behavior**
+- Save and Publish are separate actions.
+- Preview is private and does not change publication state.
+- Autosave is a separate persistence behavior, not a publication action. It is introduced only after the editor's canonical payload and failure handling are tested.
+- The deprecated `document.execCommand` implementation is not the long-term editor contract. Select a replacement only after the canonical document format and backward-compatibility adapter are tested.
+
+## 16.4 Migration and test-data safety
+
+- Migration history reconciliation is a prerequisite for schema changes. The live database has 10 applied migration records while the repository currently tracks 3 SQL migration files; do not create a new production migration chain on top of this unresolved state.
+- New schema work must be additive and forward-only. No reset, replay, destructive cleanup or reconstruction of missing historical SQL is allowed.
+- Draft migrations must be committed to the development branch for review and must not be applied to the shared live database without separate approval.
+- The Preview environment currently shares the Supabase database with Production; a separate Storage bucket does not isolate database rows. Therefore test records must not be inserted into the shared database.
+- Once an isolated Supabase development branch/database is available, use the deterministic test content ID `00000000-0000-4000-8000-00000000c001` and marker `CMS_HARDENING_TEST_2026_12_17`. All related test rows must carry or reference this marker and be removable without touching real content.
+
+## 16.5 Explicit non-goals
+
+- No full CMS rewrite.
+- No deletion of existing content or historical revisions.
+- No bulk conversion of legacy rich-text payloads.
+- No automatic publication on Save or Preview.
+- No database cleanup based only on an unused-index or overlapping-policy warning.
+- No Production schema, data, Storage, Auth or deployment changes without explicit approval.
