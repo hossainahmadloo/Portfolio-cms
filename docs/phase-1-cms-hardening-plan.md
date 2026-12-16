@@ -1,0 +1,131 @@
+# CMS Hardening — Phase 1 Execution Plan
+
+**Date:** 2026-12-17  
+**Repository:** `hossainahmadloo/Portfolio-cms`  
+**Development branch:** `feat/migration-reconciliation-tool`  
+**Status:** Audit findings verified; implementation blocked on migration-history reconciliation and isolated test database.  
+**Production:** No changes made.
+
+## 1. Objective
+
+Improve the existing CMS without replacing it. The work is split into database/migration integrity, revision and publication safety, and the Content Editor architecture. Existing records and IDs must remain intact.
+
+## 2. Verified baseline
+
+### Database and migrations
+- Supabase project is `ACTIVE_HEALTHY`, PostgreSQL 17.11, region `eu-west-2`.
+- Database migration history contains 10 applied versions.
+- The development branch contains 3 tracked SQL migration files.
+- There are no exact version matches between those two inventories.
+- Three names are possible timestamp mismatches; seven applied migrations have no same-name candidate in the tracked migration folder.
+- No migration equivalence has been proven. No historical SQL will be reconstructed from names or current schema alone.
+
+### Data
+- 15 active contents: 7 Published and 8 Draft.
+- 1 soft-deleted content.
+- 112 content sections, 43 revisions, 3 active media assets.
+- 0 rows in `content_blocks`, 0 `content_media` links and 2 `content_section_media` links.
+- All 16 content records currently have revision history.
+- All 43 current revision snapshots contain `content` and `sections`; none contain media, relations or taxonomy associations.
+- There are 12 `PUBLISH` revisions and no populated `based_on_revision_id` links.
+- All currently published content has a non-null `published_at`.
+
+### Current implementation defects
+| ID | Finding | Severity | Evidence / impact |
+|---|---|---|---|
+| H-01 | Save action hardcodes `PUBLISHED` | Critical | Editing form submits hidden Published status; save action updates content and published timestamp, then redirects to the public URL. |
+| H-02 | Revision insert errors are ignored | High | `recordRevision` does not inspect read or insert errors. Content mutation may succeed without a verified revision. |
+| H-03 | Restore is non-transactional and incomplete | Critical | It deletes all sections, recreates sections/blocks with new IDs, ignores section-delete errors and omits media, taxonomy and relation associations. Section media can be cascade-deleted. |
+| H-04 | Public site reads mutable working tables | Critical | Public read policies expose Published rows from the same tables the editor updates. A published item can change publicly before an explicit publish operation. |
+| H-05 | Revision snapshots are incomplete | High | Current snapshots omit media and relationship data; old revisions cannot be assumed to reconstruct the complete page. |
+| H-06 | Rich-text contract is unresolved | Medium | Editor stores `{html,text}` in `content_data`; the model/workflow also describes structured blocks. No live block rows exist to validate conversion. |
+| H-07 | Editor uses deprecated `document.execCommand` | Medium | Formatting and insertion behavior is tied to a deprecated browser API. |
+| H-08 | No autosave or durable unsaved-state flow | Medium | Current editor relies on explicit form submission. |
+| H-09 | Media operations have failure windows | High | Upload/metadata and replacement/removal steps are not atomic; failures can leave orphaned files or broken associations. |
+| H-10 | No automated test suite/CI workflow found | High | Package scripts expose build/lint/typecheck and migration-reconcile tests only; no CMS behavior tests are tracked. |
+
+### Advisor findings
+- One duplicate-index group on `public.kv_store_9cc30208` (three identical key indexes).
+- 13 multiple-permissive-policy warnings, mostly overlapping admin and public SELECT policies.
+- 9 foreign keys without covering indexes.
+- One RLS-enabled table without policies: `kv_store_9cc30208` (0 rows; RLS denies ordinary API access).
+- Leaked-password protection is disabled.
+These are review items, not automatic deletion instructions. Do not remove policies or indexes until their purpose and query/access semantics are verified.
+
+## 3. Recommended implementation sequence
+
+### Phase 1A — Migration source reconciliation (blocking)
+1. Recover original migration SQL from authoritative source control/history where possible.
+2. Compare candidate SQL contents with the applied history and current schema; names alone are insufficient.
+3. Decide a reviewed strategy for clean bootstrap and existing-database adoption.
+4. Do not reset the database, replay applied migrations, mutate migration history or synthesize missing historical SQL.
+5. Only after reconciliation, create additive forward-only migration files on the development branch.
+
+**Exit criteria:** a reviewed migration inventory, explicit unresolved gaps, a reproducible clean bootstrap plan and a forward-only plan for an existing database.
+
+### Phase 1B — Revision and publication safety
+1. Add a published snapshot read model while retaining existing working tables.
+2. Backfill the seven currently published contents additively from their current live state.
+3. Move public pages/lists to the published read model.
+4. Remove public access to mutable working tables only after public routes and Storage access are verified against the snapshot.
+5. Make Save update the working copy only.
+6. Make Publish the only operation that atomically records a publish revision and updates the public snapshot.
+7. Replace restore with a transactional operation that restores the complete supported snapshot and creates a new revision.
+8. Mark legacy incomplete revisions as non-restorable until a safe compatibility path is proven.
+
+**Exit criteria:** save cannot publish; edits do not change the current public version; publish is explicit; restore is atomic and complete; public access cannot read unpublished working data.
+
+### Phase 1C — Content Editor architecture
+1. Preserve the existing shared editor shell and separate Article / Case Study workflows.
+2. Build typed Case Study section editors from template definitions and section types.
+3. Make ordered blocks canonical for Article authoring, with a compatibility adapter for existing HTML/text payloads.
+4. Add block ordering and validation.
+5. Replace the deprecated editor interaction layer only after the document contract is tested.
+6. Add explicit dirty/saved/error states. Autosave remains a later increment.
+
+**Exit criteria:** no raw JSON in the normal authoring path; existing content remains readable; section/block/media relationships survive editing and restore.
+
+### Phase 1D — Cleanup and performance
+1. Verify whether `kv_store_9cc30208` is used by application code or platform tooling.
+2. If confirmed redundant, stage a migration dropping only duplicate indexes while preserving one equivalent index.
+3. Review overlapping SELECT policies for semantic equivalence before consolidation.
+4. Add FK indexes only where query plans/workload justify them.
+5. Review leaked-password protection separately; test Auth impact before changing it.
+
+**Exit criteria:** every removal is justified by code usage, constraints and access tests; no warning is silenced by weakening security.
+
+## 4. Test data and environment boundary
+
+The current Vercel Preview deployment does not imply a separate Supabase database. Preview and Production currently share the same Supabase project/database; only the Preview Storage bucket is separate.
+
+Therefore:
+- Do not insert test content into the shared database.
+- First provision/use an isolated Supabase development branch or local database.
+- Use test content ID `00000000-0000-4000-8000-00000000c001`.
+- Add marker `CMS_HARDENING_TEST_2026_12_17` to the test content and related test fixtures.
+- Test data creation must be deterministic and reversible.
+
+## 5. Positive and negative trade-offs
+
+| Direction | Benefits | Costs / risks |
+|---|---|---|
+| Add a published snapshot read model | Stops editor saves from changing the public version; preserves current tables and IDs | Requires public route and Storage read-path migration |
+| Transactional revision/restore functions | Prevents partial restore and missing history | Requires reviewed database functions and integration tests |
+| Typed Article / Case Study editors | Aligns editor behavior with the content model | Requires an explicit canonical document contract and compatibility adapter |
+| Additive migrations | Lower risk to existing data | Migration reconciliation must be solved first |
+| Delay cleanup until usage is known | Avoids deleting platform or app dependencies | Some known duplicate indexes and warnings remain temporarily |
+
+## 6. Work completed in this phase
+
+- Read-only live database inventory and Advisor checks refreshed.
+- Current editor, save, revision, restore and preview code inspected.
+- Current PRD and Content Modeling requirements reviewed.
+- This execution plan and synchronized document addenda prepared on the development branch.
+- No application code, database schema, data, Storage objects, policies, Auth settings or deployments changed.
+
+## 7. Blockers before schema implementation
+
+1. Migration history/repository drift remains unresolved.
+2. Preview and Production share the database; an isolated database is required for test fixtures and migration validation.
+3. Public route inventory and Storage policy migration must be completed before changing public RLS access.
+4. Current legacy revisions are incomplete and must not be treated as fully restorable.
