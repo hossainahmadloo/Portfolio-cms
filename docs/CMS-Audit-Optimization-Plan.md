@@ -306,7 +306,7 @@ Supabase reports **10 applied migrations**:
 9. `20261216091936 allow_video_file_section_media`
 10. `20261216092406 restore_existing_section_media_role_constraint`
 
-The expected paths under `supabase/migrations/` for all 10 versioned SQL files returned GitHub 404. Repository code search did not surface those migration names. This is **not yet proof that no equivalent SQL files exist elsewhere in the repository**; a complete tracked-tree inventory is still required. Until that is done, migration reproducibility remains unresolved and no schema migration should be applied.
+A complete recursive Git tree inspection at branch HEAD (`042295f51e49acef767ad1836d82c34c1cb2c6eb`) returned 78 entries and exactly three tracked SQL files in `supabase/migrations/`: `202612150001_initial_portfolio_cms.sql`, `202612150002_secure_media_storage.sql` and `202612150003_repair_public_media_asset_rls.sql`. The live database has ten applied versions, with different version strings. Therefore seven applied migrations have no matching tracked migration file, and the original KV migration is also absent from the repository tree. This confirms migration-history/repository drift.
 
 ## 0.3 Supabase Advisor — current findings
 
@@ -390,9 +390,16 @@ The removal action also removes the Storage object before soft-deleting the DB m
 The previous blanket finding is inaccurate for section media: `content_section_media` already stores `caption`, `description` and `alt_text` per association. `content_media` (cover/content-level relation) does not. Keep this item deferred until the product explicitly requires per-cover/per-content association metadata.
 
 ### A-09 — Migration history versus repository files
-**Updated status:** OPEN · **Confidence:** NEEDS_RECHECK · **Severity:** CRITICAL
+**Updated status:** OPEN · **Confidence:** VERIFIED · **Severity:** CRITICAL
 
-Ten migrations are applied in Supabase, while the expected `supabase/migrations/` paths are absent (404). Full repository tree inspection is still required to determine whether SQL files exist elsewhere. No migration execution or schema repair is permitted until the discrepancy is explained.
+The complete Git tree at branch HEAD (`042295f51e49acef767ad1836d82c34c1cb2c6eb`, 78 tree entries) contains exactly **3 tracked SQL migration files**:
+- `supabase/migrations/202612150001_initial_portfolio_cms.sql`
+- `supabase/migrations/202612150002_secure_media_storage.sql`
+- `supabase/migrations/202612150003_repair_public_media_asset_rls.sql`
+
+Supabase reports **10 applied migration versions**. Their database version/name pairs are listed in section 0.2. The tracked filenames/versions do not match the live history's version strings, and seven applied database migrations have no corresponding tracked migration file in the inspected tree. The first live migration (`20261014091136 create_kv_table_9cc30208`) is also absent from the repository migration folder. This is a confirmed reproducibility/schema-history gap, not just an unresolved path guess.
+
+**Required before any DDL:** establish which schema changes were applied outside version control; reconcile migration history without replaying old migrations; reconstruct a reviewed, auditable baseline or forward-only repair plan; test clean database bootstrap separately. Do not invent historical SQL from the current schema and do not reset/repair Production as part of this audit.
 
 ### A-10 — RLS and permissive policy warnings
 **Updated status:** OPEN · **Confidence:** VERIFIED for policy inventory; runtime authorization untested · **Severity:** MEDIUM (reduced from Critical)
@@ -420,9 +427,9 @@ Advisor currently reports 9 unindexed foreign keys, 3 unused indexes and one dup
 Source-level review is not a visual or accessibility audit. No authenticated browser session, viewport matrix, keyboard-only run or screen-reader check was performed in this phase.
 
 ### A-15 — Automated test coverage
-**Updated status:** OPEN · **Confidence:** VERIFIED for package scripts; test tree inventory incomplete · **Severity:** HIGH
+**Updated status:** OPEN · **Confidence:** VERIFIED · **Severity:** HIGH
 
-`package.json` exposes `build`, `lint` and `typecheck`; it defines no test script. No automated test command is available from the package scripts. Full repository test-file/CI inventory remains to be completed.
+`package.json` exposes only `build`, `lint` and `typecheck`; it defines no test script. The complete 78-entry repository tree contains no test/spec files and no GitHub Actions workflow files. No automated test suite or CI test workflow is currently tracked.
 
 ### A-16 — Deprecated editing API
 - **Severity:** Medium | **Status:** OPEN | **Confidence:** VERIFIED
@@ -432,22 +439,22 @@ Source-level review is not a visual or accessibility audit. No authenticated bro
 
 ## 0.5 Vercel deployment baseline
 
-- Current branch Preview deployment returned: `READY`, commit `e0043ea18ea8e52eda4f663a132a6b31e14617ea`, URL `https://portfolio-1cg8qse03-ahmadloo.vercel.app`.
-- The audit-plan documentation commit was created after that deployment. Therefore the Preview deployment is not an exact build of the latest documentation commit, although the application source may be unchanged.
+- Latest branch Preview deployment returned: `READY`, commit `042295f51e49acef767ad1836d82c34c1cb2c6eb`, URL `https://portfolio-cw7js1r2y-ahmadloo.vercel.app`.
+- This deployment includes the Phase 0 audit-document update and matches the branch HEAD at the time of verification.
 - The latest Production-target deployment record returned `ERROR` for commit `bb0ecf60b9e02faf976ea663372b9574a7cea870` with `npm install` exit code 1. This is a failed deployment record; it does not by itself prove whether an older Production deployment remains live or unavailable. No Production deployment was triggered or changed.
 - No authenticated browser verification was performed against Preview or Production.
 
 ## 0.6 Phase 0 limitations and remaining checks
 
-1. GitHub file fetches for the ten expected `supabase/migrations/` files returned 404; complete tracked repository tree inventory is still needed to rule out alternate locations.
+1. Migration drift is now confirmed by complete repository tree inventory: 3 tracked SQL files versus 10 applied DB migrations. The missing seven SQL files and non-matching version identifiers require a separate reconciliation task.
 2. Runtime role simulation for anonymous, authenticated non-admin and admin has not been run.
 3. No authenticated browser session was available for editor, media, responsive or accessibility testing.
-4. No local integration database was used; transactional failure injection and migration replay remain untested.
+4. No local integration database was used; transactional failure injection and clean migration replay remain untested.
 5. The latest Vercel Production-target record is failed; current live domain behavior was not verified.
 
 ## 0.7 Phase 0 decision
 
-**Phase 0 is substantially complete for source code, live schema/data metadata, Advisor findings and deployment records.** It is not fully closed for migration-file discovery, role-based runtime tests or browser verification. These are explicit blockers, not assumptions.
+**Phase 0 — Re-baseline is complete for repository inventory, current application source, live schema/data metadata, Supabase Advisor findings and Vercel deployment records.** Runtime role tests and authenticated browser/accessibility verification are explicitly outside the completed read-only source baseline and remain release-validation blockers. Migration drift is confirmed and becomes the first dependency to resolve before any schema change.
 
 Recommended order for the next implementation phase:
 1. Resolve A-09 migration reproducibility before any schema change.
@@ -457,3 +464,9 @@ Recommended order for the next implementation phase:
 5. Only then proceed to the editor contract, autosave and broader UX improvements.
 
 No code, database schema, data rows, Storage objects, policies, Auth settings or deployments were changed during Phase 0.
+
+
+### Phase 0 final correction — 2026-12-17
+- Recursive Git tree inventory confirmed 78 entries and only 3 tracked SQL migrations versus 10 applied DB migration versions.
+- Latest Preview deployment is READY for the exact audit-document branch HEAD `042295f51e49acef767ad1836d82c34c1cb2c6eb`.
+- Phase 0 status is **COMPLETE (read-only baseline)**. Runtime role tests, authenticated browser testing and Production live-domain verification remain unperformed and must not be represented as passed.
