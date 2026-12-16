@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
+import ContextualMediaUploader from "./contextual-media-uploader";
 
 type Props = {
   contentId: string;
@@ -117,7 +118,7 @@ export default function SectionRichEditor({contentId,section,saveAction,removeAc
         <button type="button" className="rich-tool" onMouseDown={e=>e.preventDefault()} onClick={()=>run("removeFormat")}>پاک‌کردن قالب</button>
         <span className="rich-toolbar-spacer"/>
         <div className="rich-insert-wrap">
-          <button type="button" className="rich-tool rich-insert" onClick={()=>setMenuOpen(v=>!v)}>＋ افزودن محتوا</button>
+          <button type="button" className="rich-tool rich-insert rich-insert-icon" aria-label="افزودن بلوک محتوا" title="افزودن محتوا" onClick={()=>setMenuOpen(v=>!v)}>＋</button>
           {menuOpen&&<div className="rich-insert-menu">
             {([["paragraph","پاراگراف"],["heading","عنوان"],["subheading","زیرعنوان"],["quote","نقل‌قول"],["bullet","لیست نشانه‌دار"],["numbered","لیست شماره‌دار"],["divider","جداکننده"]] as const).map(([key,label])=><button type="button" key={key} onClick={()=>insertBlock(key)}>{label}</button>)}
           </div>}
@@ -127,6 +128,7 @@ export default function SectionRichEditor({contentId,section,saveAction,removeAc
       <div ref={editorRef} className={"rich-editable"+(mode==="preview"?" rich-preview":"")} contentEditable={mode==="write"} suppressContentEditableWarning role="textbox" aria-multiline="true" dir="auto" data-placeholder="از اینجا شروع به نوشتن کن..." dangerouslySetInnerHTML={{__html:savedHtml}}/>
       <div className="rich-editor-footer"><span>برای قالب‌بندی، متن را انتخاب کن یا از ابزارهای بالا استفاده کن.</span><button className="btn primary" type="submit">ذخیره سکشن</button></div>
     </form>
+    {section.id && <div className="section-inline-media"><h3>افزودن رسانه به همین سکشن</h3><p className="muted">فایل‌ها مستقیماً بارگذاری می‌شوند؛ چند تصویر با هم به شکل اسلایدشو نمایش داده می‌شوند.</p><ContextualMediaUploader contentId={contentId} sectionId={section.id}/></div>}
     {legacyBlocks.some(block=>["IMAGE","IMAGE_CAPTION","VIDEO_EMBED"].includes(block.block_type))&&<details className="legacy-blocks"><summary>رسانه‌های بلوکی قدیمی ({legacyBlocks.filter(block=>["IMAGE","IMAGE_CAPTION","VIDEO_EMBED"].includes(block.block_type)).length})</summary><p className="muted">بلوک‌های متنی قدیمی در محیط نوشتن قابل ویرایش شده‌اند؛ رکوردهای اصلی تا زمان ذخیره نسخه جدید حذف نمی‌شوند. رسانه‌های قدیمی همچنان جداگانه حفظ می‌شوند.</p>{legacyBlocks.filter(block=>["IMAGE","IMAGE_CAPTION","VIDEO_EMBED"].includes(block.block_type)).sort((a,b)=>a.sort_order-b.sort_order).map(block=><div key={block.id} className="legacy-block-row"><b>{block.block_type}</b><span>{String(block.block_data?.text??"").slice(0,180)}</span></div>)}</details>}
     {removeAction&&!section.is_required&&<form action={removeAction} className="rich-remove-form"><input type="hidden" name="content_id" value={contentId}/><input type="hidden" name="section_id" value={section.id??""}/><button className="btn danger">حذف سکشن</button></form>}
   </div>;
