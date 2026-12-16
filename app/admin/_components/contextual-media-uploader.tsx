@@ -92,10 +92,9 @@ export default function ContextualMediaUploader({ contentId, sectionId, usage }:
         if (assetError || !asset) throw assetError ?? new Error("ثبت مشخصات فایل انجام نشد.");
 
         if (usage === "COVER") {
-          const { error } = await supabase.from("content_media").upsert(
-            { content_id: contentId, media_id: asset.id, usage_type: "COVER" },
-            { onConflict: "content_id,media_id,usage_type" },
-          );
+          const { error: clearError } = await supabase.from("content_media").delete().eq("content_id", contentId).eq("usage_type", "COVER");
+          if (clearError) throw clearError;
+          const { error } = await supabase.from("content_media").insert({ content_id: contentId, media_id: asset.id, usage_type: "COVER" });
           if (error) throw error;
         } else if (sectionId) {
           const role = file.type.startsWith("image/") ? (selected.length > 1 ? "GALLERY_IMAGE" : "SINGLE_IMAGE")
