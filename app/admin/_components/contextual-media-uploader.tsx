@@ -64,7 +64,7 @@ export default function ContextualMediaUploader({ contentId, sectionId, usage }:
           const upload = new tus.Upload(file, {
             endpoint: "https://cmqgbrzhgizpamzudyxr.storage.supabase.co/storage/v1/upload/resumable",
             retryDelays: [0, 3000, 5000, 10000, 20000],
-            headers: { authorization: "Bearer " + session.access_token, apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "" },
+            headers: { authorization: "Bearer " + session.access_token, apikey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "" },
             metadata: { bucketName: "portfolio-media-preview", objectName, contentType: file.type, cacheControl: "3600" },
             chunkSize: 6 * 1024 * 1024,
             uploadDataDuringCreation: true,
