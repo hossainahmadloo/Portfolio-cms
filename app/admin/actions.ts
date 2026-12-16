@@ -131,10 +131,11 @@ export async function publishContentNow(form:FormData){
 }
 export async function removeMedia(form:FormData){
  const s=await requireAdmin();const id=String(form.get("media_id")||"");
- const {data:links}=await s.from("content_media").select("content_id").eq("media_id",id).limit(1);
- if(links?.length)redirect("/admin/media?error=inuse");
- const {data:asset}=await s.from("media_assets").select("storage_path").eq("id",id).single();if(!asset)redirect("/admin/media?error=missing");
- const {error:storageError}=await s.storage.from("portfolio-media").remove([asset.storage_path]);if(storageError)redirect("/admin/media?error=storage");
+ const {data:contentLinks}=await s.from("content_media").select("media_id").eq("media_id",id).limit(1);
+ const {data:sectionLinks}=await s.from("content_section_media").select("media_id").eq("media_id",id).limit(1);
+ if(contentLinks?.length||sectionLinks?.length)redirect("/admin/media?error=inuse");
+ const {data:asset}=await s.from("media_assets").select("storage_path,bucket_id").eq("id",id).single();if(!asset)redirect("/admin/media?error=missing");
+ const {error:storageError}=await s.storage.from(asset.bucket_id??"portfolio-media").remove([asset.storage_path]);if(storageError)redirect("/admin/media?error=storage");
  const {error}=await s.from("media_assets").update({deleted_at:new Date().toISOString()}).eq("id",id);if(error)redirect("/admin/media?error=database");
  revalidatePath("/admin/media");redirect("/admin/media");
 }
