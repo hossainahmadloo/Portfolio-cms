@@ -269,3 +269,11 @@ Do not merge to main or call this production-ready until:
 ### Validation status
 - GitHub source update committed; build, typecheck, lint and browser verification are pending until the new Preview deployment is available.
 - Do not describe the fix as error-free or fully verified until deployment build and a browser check of the affected content URL pass.
+
+
+### Preview build result for MIME-aware attachment fix — 2026-12-16
+- Preview deployment `dpl_GKnHBHSCS5RevLgLzj172oKs44Wa` reached `READY` for branch `feat/streamlined-content-creation`, commit `352817406823268b988fa3c0119cb5aac96a0127`.
+- Deployment URL: https://portfolio-klti6tobc-ahmadloo.vercel.app
+- Vercel build logs confirm dependency installation, successful Next.js compilation, TypeScript completion, static page generation and deployment completion.
+- No Production target or alias promotion was used.
+- The exact content route could not be inspected with the available unauthenticated web fetch. Therefore the specific stored image has not yet been confirmed in a real browser session. Lint and browser E2E are also not verified. Do not mark the issue fully closed until the affected content is opened in a browser and the inline image is visually confirmed.
