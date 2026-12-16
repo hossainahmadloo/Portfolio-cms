@@ -7,7 +7,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "reconcile:migrations": "node scripts/reconcile-migrations.mjs",
+    "test:migration-reconcile": "node --test scripts/reconcile-migrations.test.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "0.12.7",
