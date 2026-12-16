@@ -803,3 +803,94 @@ Every control that allows multiple selections must use a reusable chip-based mul
 4. PDF همچنان لینک باقی بماند.
 5. خطای بارگذاری تصویر نباید باعث حذف یا تغییر داده رسانه در دیتابیس شود.
 6. این اصلاح بدون تغییر Schema، Bucket، Policy، شناسه رسانه یا محتوای ذخیره‌شده انجام شود.
+
+
+---
+
+# Feature Requirements — CMS Hardening (2026-12-17)
+
+**Status:** Approved product requirements for implementation; not yet implemented.
+**Scope:** Incremental hardening of the existing CMS. A full rewrite is explicitly out of scope.
+
+## 20. Revision integrity and publication safety
+
+### 20.1 Save, Preview and Publish are separate actions
+
+- Creating content must produce a Draft.
+- Save must never change a Draft or Review item to Published.
+- Editing a Published item must not change the public version until the user explicitly publishes the new working version.
+- Preview must show the current working copy privately and must not alter publication status or the public version.
+- Publish must be a separate, clearly labeled action with a confirmation step that identifies the content being published.
+- Archive, unpublish and soft-delete must make the public snapshot unavailable without deleting historical revisions.
+- The public website must render from the last explicitly published snapshot, not from mutable editor data.
+
+### 20.2 Revision behavior
+
+- Every successful content mutation that is part of the revision scope must create a complete revision.
+- The mutation and revision creation must be atomic. If revision creation fails, the content mutation must roll back.
+- Revision numbering must be safe under concurrent or repeated submissions.
+- Revisions are immutable and individually identifiable.
+- Restore creates a new working revision based on the selected historical revision; it does not overwrite that historical revision.
+- Restore does not publish. The user must Preview and Publish separately.
+- A legacy revision that lacks required media/relationship data must be marked as not fully restorable rather than silently restoring an incomplete page.
+- Revision history must show event type, timestamp, summary and source revision where applicable.
+
+### 20.3 Published snapshot
+
+- The currently published version remains stable while the user edits a newer working copy.
+- A successful Publish atomically records the complete revision and updates the public snapshot.
+- Public pages, lists and media access must use the published snapshot.
+- Unpublished working data must not be exposed through anonymous Data API reads.
+- The published snapshot must include all data needed to render the page consistently, including section/block order and media associations.
+- Existing published content must be backfilled into the new publication read model additively; no existing content row or ID may be replaced.
+
+## 21. Content Editor architecture
+
+### 21.1 Shared editor shell
+
+The editor must provide:
+- Clear saved / unsaved / saving / error states.
+- Separate Save, Preview and Publish actions.
+- Revision history and restore.
+- Shared media, taxonomy and related-content controls.
+- Validation and error messages close to the relevant field.
+- RTL and keyboard-accessible interaction.
+
+### 21.2 Case Study editor
+
+- The selected template version defines the initial section structure.
+- Each section uses an editor appropriate to its `section_type` and configuration.
+- Required sections cannot be removed.
+- Section order, visibility and media associations are explicit and persist correctly.
+- Existing section IDs and content must remain intact during the incremental refactor.
+
+### 21.3 Article editor
+
+- Ordered content blocks are the canonical structured article body.
+- Users can add, edit, reorder and remove supported blocks.
+- Rich-text editing supports the approved block types without exposing raw JSON.
+- Existing HTML/text payloads remain readable through a compatibility adapter until conversion is validated.
+- No bulk data conversion is part of the first editor refactor.
+
+### 21.4 Autosave
+
+- Autosave is not required in the first hardening release.
+- If introduced later, it must be debounced, show a durable save state, avoid creating a permanent revision on every keystroke, and never publish.
+- A failed autosave must leave the last persisted working revision recoverable.
+
+## 22. Acceptance criteria
+
+1. Saving a Draft cannot make it public.
+2. Saving edits to a Published item does not change its currently published public snapshot.
+3. Preview displays the working copy privately and does not publish it.
+4. Only the explicit Publish action can replace the public snapshot.
+5. A failed revision write rolls back the associated mutation.
+6. Restore is atomic, preserves in-scope media and relationships, creates a new revision and does not publish.
+7. Legacy incomplete revisions are clearly identified and cannot trigger a partial destructive restore.
+8. Existing real content IDs, slugs, sections, blocks, media references and revisions remain preserved unless a separately reviewed migration explicitly adds a new snapshot alongside them.
+9. Public routes and Storage access do not expose unpublished working data.
+10. Article and Case Study authoring use type-aware editors while sharing common shell components.
+11. Existing legacy HTML content remains readable during the transition.
+12. All schema changes are additive, reviewable and tested against an isolated database.
+13. Test data uses the deterministic ID and marker defined in Content Modeling; it must never be created in the shared Production database.
+14. No Production migration, data change, Auth change or deployment occurs without explicit user approval.
