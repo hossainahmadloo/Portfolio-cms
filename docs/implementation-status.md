@@ -219,7 +219,7 @@ Do not merge to main or call this production-ready until:
 ### Changes committed to `feat/streamlined-content-creation`
 - Created a private `portfolio-media-preview` Storage bucket with a 50 MiB object limit and an explicit image/video/PDF MIME allowlist. Existing `portfolio-media` bucket configuration was not changed.
 - Added admin-only Storage object policies for the Preview bucket and a public-read policy scoped to media referenced by published, non-deleted content.
-- Extended the `content_section_media` role constraint with `VIDEO_FILE`.
+- Extended the `content_section_media` role constraint with `ATTACHMENT` for uploaded video assets, distinguished by MIME type.
 - Added a contextual TUS uploader for section writing areas and cover images; added resumable uploads, progress, retry behavior and per-file 50 MiB client validation.
 - Updated the Media Library uploader to use the Preview bucket and the same 50 MiB allowlist.
 - Media resolution now reads each asset's `bucket_id`, preserving legacy assets in `portfolio-media`.
@@ -237,3 +237,10 @@ Do not merge to main or call this production-ready until:
 - The Preview bucket is in the same Supabase project as the existing production database; only its Storage bucket and associated policies are isolated. The database itself is not a separate Supabase branch. Do not treat this as full environment isolation.
 - The older `content_media` advanced attachment form remains available for legacy/manual associations. The primary cover workflow is the contextual uploader.
 - PRD and Content Modeling addenda record this change. RAG indexing semantics did not change; no RAG ingestion was performed.
+
+
+### Database-scope correction — 2026-12-16
+- The Preview Storage bucket and its object policies are separate from the existing `portfolio-media` bucket.
+- A temporary additive role constraint was reverted. The live `content_section_media` role constraint is back to its original allowed values; video uploads reuse `ATTACHMENT` and are rendered by MIME type.
+- No content rows, existing media objects, IDs or production bucket settings were changed by the media workflow implementation.
+- The Preview bucket remains in the same Supabase project, so the database itself is shared; this is not full environment isolation.
