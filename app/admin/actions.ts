@@ -57,7 +57,7 @@ export async function saveSection(form:FormData){
  const payload={content_id:contentId,section_key:String(form.get("section_key")||"section-"+Date.now()),section_type:sectionType,title:String(form.get("title")||""),content_data:contentData,sort_order:Number(form.get("sort_order")||0),is_visible:form.get("is_visible")==="on"};
  const result=sectionId?await s.from("content_sections").update(payload).eq("id",sectionId).select("id").single():await s.from("content_sections").insert(payload).select("id").single();
  if(result.error)redirect(path+"?error=section");
- await recordRevision(s,contentId,"MANUAL_SAVE","ویرایش سکشن");const {data:owner}=await s.from("contents").select("slug").eq("id",contentId).maybeSingle();revalidatePath(path);if(owner?.slug)revalidatePath("/content/"+owner.slug);redirect(path+"?saved=1");
+ await recordRevision(s,contentId,"MANUAL_SAVE","ویرایش سکشن");const {data:owner}=await s.from("contents").select("slug").eq("id",contentId).maybeSingle();revalidatePath(path);if(owner?.slug)revalidatePath("/content/"+owner.slug);redirect(path+"?newSection="+result.data.id+"&saved=1");
 }
 export async function removeSection(form:FormData){
  const s=await requireAdmin();const id=String(form.get("section_id")||"");const contentId=String(form.get("content_id")||"");const path=await contentEditorPath(s,contentId);
