@@ -5,7 +5,7 @@ export async function getContentMedia(contentId: string): Promise<RenderMedia[]>
   const supabase = await createClient();
   const { data: links, error } = await supabase
     .from("content_media")
-    .select("usage_type,media_assets(id,file_name,mime_type,alt_text,caption,storage_path)")
+    .select("usage_type,media_assets(id,file_name,mime_type,alt_text,caption,storage_path,bucket_id)")
     .eq("content_id", contentId);
 
   if (error) {
@@ -20,7 +20,7 @@ export async function getContentMedia(contentId: string): Promise<RenderMedia[]>
     if (!asset) continue;
 
     const { data, error: signedUrlError } = await supabase.storage
-      .from("portfolio-media")
+      .from(asset.bucket_id ?? "portfolio-media")
       .createSignedUrl(asset.storage_path, 3600);
 
     if (signedUrlError || !data?.signedUrl) {
@@ -41,7 +41,7 @@ export async function getContentMedia(contentId: string): Promise<RenderMedia[]>
   
   const { data: sectionLinks, error: sectionError } = await supabase
     .from("content_section_media")
-    .select("id,section_id,media_id,media_role,sort_order,caption,description,alt_text,source_url,media_assets(id,file_name,mime_type,alt_text,caption,storage_path)")
+    .select("id,section_id,media_id,media_role,sort_order,caption,description,alt_text,source_url,media_assets(id,file_name,mime_type,alt_text,caption,storage_path,bucket_id)")
     .in("section_id", (await supabase.from("content_sections").select("id").eq("content_id", contentId)).data?.map((x:any)=>x.id) ?? [])
     .order("sort_order");
   if (sectionError) {
@@ -52,7 +52,7 @@ export async function getContentMedia(contentId: string): Promise<RenderMedia[]>
     const asset = Array.isArray(link.media_assets) ? link.media_assets[0] : link.media_assets;
     let url: string | null = null;
     if (asset?.storage_path) {
-      const { data, error: signedError } = await supabase.storage.from("portfolio-media").createSignedUrl(asset.storage_path, 3600);
+      const { data, error: signedError } = await supabase.storage.from(asset.bucket_id ?? "portfolio-media").createSignedUrl(asset.storage_path, 3600);
       if (signedError || !data?.signedUrl) throw new Error("Unable to sign section media URL.");
       url = data.signedUrl;
     }
