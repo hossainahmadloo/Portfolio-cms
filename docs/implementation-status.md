@@ -254,3 +254,18 @@ Do not merge to main or call this production-ready until:
 - This is a Preview deployment only. No Production deployment or Production alias promotion was performed.
 - Lint and authenticated browser end-to-end workflows were not run. Upload progress/resume, actual 50 MiB boundary, cover replacement, slideshow ordering, video playback and anonymous-vs-admin Storage access still require runtime verification.
 - The branch build passing does not establish those behaviors as fully tested.
+
+
+## MIME-aware image attachment rendering — 2026-12-16
+
+### Implemented on `feat/streamlined-content-creation`
+- Corrected the shared `components/content-renderer.tsx` attachment branches.
+- Section-level `ATTACHMENT` assets with MIME `image/*` now render through the shared image figure component rather than a text link.
+- Content-level non-cover image attachments now render inline as images as well.
+- MIME checks are case-insensitive.
+- Video attachments continue to use the native `video` element; PDFs and other non-image/non-video attachments remain links.
+- No database schema, storage bucket, storage policy, media asset, association, content ID or RAG behavior was changed.
+
+### Validation status
+- GitHub source update committed; build, typecheck, lint and browser verification are pending until the new Preview deployment is available.
+- Do not describe the fix as error-free or fully verified until deployment build and a browser check of the affected content URL pass.
