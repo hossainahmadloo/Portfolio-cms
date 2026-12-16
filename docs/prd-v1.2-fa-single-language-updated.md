@@ -780,3 +780,26 @@ Every control that allows multiple selections must use a reusable chip-based mul
 6. Existing content IDs, media IDs and files in `portfolio-media` remain unchanged.
 7. Preview implementation must not be promoted to Production without a separate approval and environment migration.
 8. Vercel build, typecheck, lint, upload boundary, RLS and browser workflows must be verified before release.
+
+
+---
+
+# اصلاح نمایش فایل‌های تصویری پیوست — 2026-12-16
+
+## مسئله
+فایل تصویری که در سکشن با نقش `ATTACHMENT` بارگذاری شده بود، مانند فایل عمومی به‌شکل لینک نمایش داده می‌شد؛ درحالی‌که URL فایل معتبر و قابل باز شدن بود. این رفتار با انتظار نمایش تصویر در متن محتوا سازگار نیست.
+
+## تصمیم محصول
+- رندر رسانه باید علاوه بر نقش ارتباطی، نوع MIME فایل را نیز بررسی کند.
+- هر رسانه با MIME از خانواده `image/*`، چه با نقش `ATTACHMENT` و چه در پیوندهای رسانه‌ای محتوای اصلی، باید در صفحه به‌صورت تصویر درون‌صفحه‌ای نمایش داده شود.
+- رسانه با MIME از خانواده `video/*` باید از پخش‌کننده بومی ویدئو استفاده کند.
+- PDF و سایر فایل‌های غیرتصویری/غیرویدئویی همچنان به‌صورت لینک دانلود یا مشاهده باقی بمانند.
+- رفتار Cover، تصویر تکی، Gallery، ویدئوی تعبیه‌شده و بلوک‌های قدیمی نباید تغییر ناخواسته کند.
+
+## معیارهای پذیرش
+1. تصویر PNG/JPEG/WebP/GIF با نقش `ATTACHMENT` داخل صفحه نمایش داده شود، نه فقط لینک.
+2. تصویر کاور و تصاویر گالری بدون تغییر رفتار قبلی نمایش داده شوند.
+3. فایل MP4/WebM همچنان با کنترل‌های پخش نمایش داده شود.
+4. PDF همچنان لینک باقی بماند.
+5. خطای بارگذاری تصویر نباید باعث حذف یا تغییر داده رسانه در دیتابیس شود.
+6. این اصلاح بدون تغییر Schema، Bucket، Policy، شناسه رسانه یا محتوای ذخیره‌شده انجام شود.
