@@ -241,3 +241,19 @@ The generic JSON authoring UI in the shared content editor has been replaced for
 - Gallery items are ordered independently; each item retains its own contextual metadata.
 - A link from the section media panel opens the Media Library for uploading new assets, then the uploaded asset can be selected back in the section.
 - Direct file upload embedded in the section editor and drag-and-drop reordering remain future refinements.
+
+
+## 9. Article sample content for homepage and reading-flow validation — 2026-12-16
+
+Four Persian sample Articles have been created in the live content store to populate the Article workflow and validate the homepage card and single-article reading experience:
+
+1. اعتماد به هوش مصنوعی؛ مسئله باور کردن نیست، مسئله کالیبره کردن است
+2. طراح محصول در عصر هوش مصنوعی؛ از طراحی صفحه تا مالکیت تصمیم
+3. طراحی تجربه کاربری برای ذهن‌های متفاوت؛ فراتر از رابط شلوغ یا خلوت
+4. Product Sense از کجا شروع می‌شود؟ از مسئله، نه از فیچر
+
+**Content status:** All four records are DRAFT. They are sample copy based on topics discussed in the portfolio project, not verified final articles authored or approved by the owner. Each body begins with a visible sample/review notice. They must not be published or represented as approved personal writing until reviewed and explicitly approved.
+
+**Scope:** This is seed content using the existing Article template and current section rich-text payload. No new content type, field, block type, database table or migration is introduced. The homepage continues to list published Articles only; draft samples remain available through authenticated CMS preview. This avoids exposing unapproved sample copy on the public production site.
+
+**Acceptance:** Verify all four drafts appear in the Article CMS list, can be opened in the editor and private preview, and remain absent from the anonymous public homepage and public content routes.
