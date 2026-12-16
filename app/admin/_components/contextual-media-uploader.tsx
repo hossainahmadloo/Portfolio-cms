@@ -58,6 +58,11 @@ export default function ContextualMediaUploader({ contentId, sectionId, usage }:
     }
 
     try {
+      let nextSortOrder = 1;
+      if (sectionId) {
+        const { data: lastMedia } = await supabase.from("content_section_media").select("sort_order").eq("section_id", sectionId).order("sort_order", { ascending: false }).limit(1).maybeSingle();
+        nextSortOrder = (lastMedia?.sort_order ?? 0) + 1;
+      }
       for (let index = 0; index < selected.length; index++) {
         const file = selected[index];
         const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-");
@@ -109,7 +114,7 @@ export default function ContextualMediaUploader({ contentId, sectionId, usage }:
             section_id: sectionId,
             media_id: asset.id,
             media_role: role,
-            sort_order: index + 1,
+            sort_order: nextSortOrder + index,
             caption: caption.trim() || null,
             alt_text: altText.trim(),
           });
