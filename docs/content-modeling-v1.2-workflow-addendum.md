@@ -184,3 +184,18 @@ Gallery display mode is currently stored in the owning section's `content_data.g
 
 ### Section media editing behavior
 The CMS updates the contextual fields on each `content_section_media` row without modifying the reusable `media_assets` record. `sort_order` is editable per reference. This preserves the distinction between shared asset metadata and usage-specific alt/caption/description values.
+
+
+## 12. Article sample records — 2026-12-16
+
+Four Article records were seeded using the existing active ARTICLE template version (1.0) and its required body / RICH_TEXT section definition. The records use the existing contents and content_sections entities and existing content_data.html plus plain-text fallback payload. No schema change or new block identifier was introduced.
+
+The sample subjects are:
+- Calibrated trust in AI recommendations.
+- The changing role of Product Designers in the AI era.
+- UX design for varied attention patterns, including ADHD-friendly considerations.
+- Product Sense and problem framing before feature requests.
+
+All four records must remain DRAFT until the owner reviews the copy. Their titles, summaries and body content are illustrative editorial drafts derived from project discussion themes; they are not evidence of completed, previously published articles. Preserve their content IDs and slugs during editing. Do not include these drafts in public queries or any public index.
+
+The current article template provides one required rich-text body section. Article-specific extension fields described by the canonical model (author name, calculated reading time and featured state) are still separate implementation requirements; these sample records do not claim those fields have been implemented.
