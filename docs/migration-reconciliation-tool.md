@@ -62,7 +62,7 @@ node scripts/reconcile-migrations.mjs --history ./migration-history.json --migra
 | `APPLIED_WITHOUT_FILE` | نسخه در History ثبت شده اما فایل هم‌نسخه در پوشه نیست. |
 | `POSSIBLE_TIMESTAMP_MISMATCH` | نام نرمال‌شده مشابه است ولی timestamp فرق دارد؛ صرفاً سرنخ بررسی دستی است. |
 | `FILE_NOT_IN_HISTORY` | فایل SQL وجود دارد اما نسخه‌اش در History ورودی نیست. |
-| `INVALID_FILENAME` | نام فایل با الگوی `YYYYMMDDHHMM_description.sql or YYYYMMDDHHMMSS_description.sql` سازگار نیست. |
+| `INVALID_FILENAME` | نام فایل با یکی از الگوهای `YYYYMMDDHHMM_description.sql` یا `YYYYMMDDHHMMSS_description.sql` سازگار نیست. |
 | `DUPLICATE_FILE_VERSION` | بیش از یک فایل با یک شناسه‌ی نسخه پیدا شده است. |
 
 ## محدودیت مهم
