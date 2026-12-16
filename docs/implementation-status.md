@@ -202,3 +202,13 @@ Do not merge to main or call this production-ready until:
 - Uploading remains a two-step flow through the Media Library; the section editor provides a direct navigation link to it.
 - Latest source changes include automatic publish-on-main-save, global toast/loading feedback, section media associations, contextual metadata editing and renderer support.
 - Vercel build verification is blocked at present: the latest available deployment log reports syntax errors that have since been corrected in later commits. A new Vercel deployment API request was rejected because the team's free daily API deployment limit (>100) has been reached, with retry available after 24 hours. The corrected latest commit has not yet been built or deployed. Do not use the preview URL as proof of these changes until a new build reaches READY.
+
+
+## Article sample content seed — 2026-12-16
+
+- Four Persian sample Articles were inserted into the live Supabase content store using the active Article template version and its existing required rich-text body section.
+- The records are intentionally DRAFT, with published_at = NULL; no sample copy is publicly published.
+- The samples cover calibrated trust in AI, the changing Product Designer role, UX for varied attention patterns, and Product Sense/problem framing.
+- These are illustrative editorial drafts based on themes discussed in the portfolio project. They are not confirmed final articles written or approved by the owner.
+- No schema migration, new block type or RAG ingestion was performed. Existing content IDs/slugs are stable and should be preserved.
+- The public homepage currently queries PUBLISHED content only, so these drafts do not populate its public Article cards. Use the authenticated CMS editor/private preview to review them. A preview-only public showcase would require a separate safe data-access design; do not bypass RLS or expose drafts through anonymous queries.
