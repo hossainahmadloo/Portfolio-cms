@@ -212,3 +212,28 @@ Do not merge to main or call this production-ready until:
 - These are illustrative editorial drafts based on themes discussed in the portfolio project. They are not confirmed final articles written or approved by the owner.
 - No schema migration, new block type or RAG ingestion was performed. Existing content IDs/slugs are stable and should be preserved.
 - The public homepage currently queries PUBLISHED content only, so these drafts do not populate its public Article cards. Use the authenticated CMS editor/private preview to review them. A preview-only public showcase would require a separate safe data-access design; do not bypass RLS or expose drafts through anonymous queries.
+
+
+## Contextual media authoring — implementation update 2026-12-16
+
+### Changes committed to `feat/streamlined-content-creation`
+- Created a private `portfolio-media-preview` Storage bucket with a 50 MiB object limit and an explicit image/video/PDF MIME allowlist. Existing `portfolio-media` bucket configuration was not changed.
+- Added admin-only Storage object policies for the Preview bucket and a public-read policy scoped to media referenced by published, non-deleted content.
+- Extended the `content_section_media` role constraint with `VIDEO_FILE`.
+- Added a contextual TUS uploader for section writing areas and cover images; added resumable uploads, progress, retry behavior and per-file 50 MiB client validation.
+- Updated the Media Library uploader to use the Preview bucket and the same 50 MiB allowlist.
+- Media resolution now reads each asset's `bucket_id`, preserving legacy assets in `portfolio-media`.
+- Added cover image resolution to homepage Article and Case Study cards.
+- Added native MP4/WebM video rendering to section content.
+- Removed the section-level Media Library selection panel from the main writing flow. Existing legacy media associations remain in the database and renderer.
+- Section editors now use collapsible disclosures, reopen the last saved section, and expose a one-click “افزودن سکشن” action that creates a rich-text section.
+- Added contextual uploader, cover card and section disclosure styles.
+
+### Verification still required
+- No local npm install, typecheck, lint or browser E2E test has yet been run after these commits. The repository uses `tus-js-client`; Vercel Preview build is required to verify package resolution and TypeScript compatibility.
+- Verify authenticated admin upload, interrupted-upload resume, MIME rejection, 50 MiB boundary, cover replacement, section image slideshow, MP4/WebM playback and PDF attachment.
+- Verify anonymous signed URL delivery only for published content and deny access to draft media.
+- Confirm the exact Preview deployment reaches READY before sharing it as a usable implementation.
+- The Preview bucket is in the same Supabase project as the existing production database; only its Storage bucket and associated policies are isolated. The database itself is not a separate Supabase branch. Do not treat this as full environment isolation.
+- The older `content_media` advanced attachment form remains available for legacy/manual associations. The primary cover workflow is the contextual uploader.
+- PRD and Content Modeling addenda record this change. RAG indexing semantics did not change; no RAG ingestion was performed.
