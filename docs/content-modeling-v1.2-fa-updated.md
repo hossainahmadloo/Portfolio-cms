@@ -903,7 +903,7 @@ The existing `media_assets.bucket_id` identifies the Storage bucket for each fil
 `content_section_media` remains the contextual per-section relation, with `media_role`, order, caption, description, alt text and optional source URL. The allowed roles are:
 - `SINGLE_IMAGE`: one image.
 - `GALLERY_IMAGE`: ordered image items; `content_sections.content_data.gallery_layout` controls `GRID` or `SLIDESHOW`.
-- `VIDEO_FILE`: uploaded MP4/WebM, rendered using the native video player.
+- `ATTACHMENT` for uploaded video assets, distinguished by MIME type: uploaded MP4/WebM, rendered using the native video player.
 - `VIDEO_EMBED`: existing validated YouTube/Vimeo URL; backward compatibility retained.
 - `ATTACHMENT`: uploaded PDF.
 
