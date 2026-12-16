@@ -267,7 +267,7 @@ Four Persian sample Articles have been created in the live content store to popu
 - Supported new upload formats are JPEG, PNG, WebP, GIF, MP4, WebM and PDF. Browser-native playback is used for MP4/WebM; arbitrary file formats are not promised to render in-browser.
 - Maximum size is 50 MiB per file. The Preview environment uses a separate private Storage bucket, `portfolio-media-preview`; the existing `portfolio-media` bucket is not changed by this feature.
 - Uploads use Supabase TUS resumable upload with progress feedback and retry delays. Files are uploaded sequentially when multiple files are selected. Multiple selected images are associated as gallery items and use slideshow layout by default.
-- Section media roles include `SINGLE_IMAGE`, `GALLERY_IMAGE`, `VIDEO_FILE`, `VIDEO_EMBED` and `ATTACHMENT`. Existing media records and their bucket assignments remain valid.
+- Section media roles include `SINGLE_IMAGE`, `GALLERY_IMAGE`, `ATTACHMENT` for uploaded video assets, distinguished by MIME type, `VIDEO_EMBED` and `ATTACHMENT`. Existing media records and their bucket assignments remain valid.
 - Section cards are collapsible. Initially only the first section is open; after saving a section, that section is reopened. A single “افزودن سکشن” action creates a new rich-text section, then focuses it after redirect.
 - Advanced content metadata remains behind the Advanced Settings disclosure. The rich-text insert control is an icon button with an accessible label.
 
