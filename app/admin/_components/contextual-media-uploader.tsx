@@ -15,6 +15,8 @@ export default function ContextualMediaUploader({ contentId, sectionId, usage }:
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [kind, setKind] = useState<"image" | "video" | "file">("image");
+  const [altText, setAltText] = useState("");
+  const [caption, setCaption] = useState("");
 
   async function uploadFiles(files: FileList | null) {
     if (!files?.length) return;
@@ -88,7 +90,8 @@ export default function ContextualMediaUploader({ contentId, sectionId, usage }:
           file_name: file.name,
           mime_type: file.type,
           file_size: file.size,
-          alt_text: "",
+          alt_text: altText.trim(),
+          caption: caption.trim() || null,
           uploaded_by: user.id,
           metadata: { source: "contextual-editor" },
         }).select("id").single();
@@ -107,8 +110,8 @@ export default function ContextualMediaUploader({ contentId, sectionId, usage }:
             media_id: asset.id,
             media_role: role,
             sort_order: index + 1,
-            caption: null,
-            alt_text: "",
+            caption: caption.trim() || null,
+            alt_text: altText.trim(),
           });
           if (error) throw error;
           if (selected.length > 1 && file.type.startsWith("image/")) {
@@ -137,6 +140,7 @@ export default function ContextualMediaUploader({ contentId, sectionId, usage }:
         <button type="button" className={kind === "video" ? "active" : ""} onClick={() => setKind("video")}>ویدئو</button>
         <button type="button" className={kind === "file" ? "active" : ""} onClick={() => setKind("file")}>پیوست PDF</button>
       </div>}
+      <div className="contextual-uploader-meta"><label>متن جایگزین تصویر<input value={altText} onChange={(event) => setAltText(event.target.value)} placeholder="توضیح برای دسترس‌پذیری" /></label><label>کپشن (اختیاری)<input value={caption} onChange={(event) => setCaption(event.target.value)} placeholder="توضیح کوتاه زیر رسانه" /></label></div>
       <div className="contextual-uploader-row">
         <input ref={inputRef} type="file" multiple={!usage} accept={usage ? "image/jpeg,image/png,image/webp,image/gif" : kind === "image" ? "image/jpeg,image/png,image/webp,image/gif" : kind === "video" ? "video/mp4,video/webm" : "application/pdf"} disabled={busy} onChange={(event) => uploadFiles(event.target.files)} />
         <span>حداکثر ۵۰ مگابایت برای هر فایل</span>
