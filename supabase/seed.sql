@@ -75,3 +75,71 @@ on conflict (id) do update set
   is_visible = excluded.is_visible,
   is_required = excluded.is_required,
   source_definition_id = excluded.source_definition_id;
+
+insert into public.content_blocks (
+  id,
+  section_id,
+  block_type,
+  block_data,
+  sort_order
+)
+values (
+  '00000000-0000-4000-8000-00000000c005'::uuid,
+  '00000000-0000-4000-8000-00000000c002'::uuid,
+  'IMAGE',
+  jsonb_build_object(
+    'url', 'https://example.com/cms-hardening-test-image.png',
+    'alt', 'CMS hardening test image',
+    'caption', 'CMS hardening test image'
+  ),
+  1
+)
+on conflict (id) do update set
+  section_id = excluded.section_id,
+  block_type = excluded.block_type,
+  block_data = excluded.block_data,
+  sort_order = excluded.sort_order;
+
+insert into public.content_section_media (
+  id,
+  section_id,
+  media_id,
+  media_role,
+  sort_order,
+  caption,
+  description,
+  alt_text,
+  source_url,
+  metadata
+)
+values (
+  '00000000-0000-4000-8000-00000000c004'::uuid,
+  '00000000-0000-4000-8000-00000000c002'::uuid,
+  NULL,
+  'VIDEO_EMBED',
+  0,
+  'CMS hardening test video',
+  'External video embed fixture',
+  'CMS hardening test video',
+  'https://example.com/cms-hardening-test-video',
+  jsonb_build_object('fixture_marker', 'CMS_HARDENING_TEST_2026_12_17')
+)
+on conflict (id) do update set
+  section_id = excluded.section_id,
+  media_id = excluded.media_id,
+  media_role = excluded.media_role,
+  sort_order = excluded.sort_order,
+  caption = excluded.caption,
+  description = excluded.description,
+  alt_text = excluded.alt_text,
+  source_url = excluded.source_url,
+  metadata = excluded.metadata;
+
+insert into public.content_taxonomies (content_id, taxonomy_id)
+select
+  '00000000-0000-4000-8000-00000000c001'::uuid,
+  t.id
+from public.taxonomies t
+order by t.taxonomy_type, t.name
+limit 1
+on conflict (content_id, taxonomy_id) do nothing;

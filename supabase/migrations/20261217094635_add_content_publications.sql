@@ -11,15 +11,17 @@ CREATE TABLE public.content_publications (
   is_public boolean NOT NULL DEFAULT true,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
-  CONSTRAINT content_publications_snapshot_shape_check CHECK (
-    snapshot->>'schema_version' = '1'
+  CONSTRAINT content_publications_snapshot_shape_check CHECK ((
+    jsonb_typeof(snapshot) = 'object'
+    AND snapshot->>'schema_version' = '1'
+    AND jsonb_typeof(snapshot->'content') = 'object'
     AND snapshot->'content'->>'id' = content_id::text
     AND jsonb_typeof(snapshot->'sections') = 'array'
     AND jsonb_typeof(snapshot->'media') = 'array'
     AND jsonb_typeof(snapshot->'media_objects') = 'array'
     AND jsonb_typeof(snapshot->'taxonomies') = 'array'
     AND jsonb_typeof(snapshot->'relations') = 'array'
-  )
+  ) IS TRUE)
 );
 
 CREATE INDEX content_publications_public_slug_idx
@@ -74,7 +76,7 @@ AS $function$
 DECLARE
   v_snapshot jsonb;
 BEGIN
-  IF auth.uid() IS NOT NULL AND NOT public.is_portfolio_admin() THEN
+  IF current_user <> 'postgres' AND public.is_portfolio_admin() IS NOT TRUE THEN
     RAISE EXCEPTION 'Only portfolio admins can build a content snapshot'
       USING ERRCODE = '42501';
   END IF;
@@ -328,12 +330,7 @@ BEGIN
           'id', r.id,
           'relation_type', r.relation_type,
           'sort_order', r.sort_order,
-          'target_content', jsonb_build_object(
-            'id', target.id,
-            'content_type', target.content_type,
-            'title', target.title,
-            'slug', target.slug
-          )
+          'target_content_id', target.id
         )
         ORDER BY r.sort_order, r.id
       ),
