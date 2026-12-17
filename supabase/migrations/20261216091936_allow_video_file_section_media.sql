@@ -1,0 +1,1 @@
+alter table public.content_section_media drop constraint if exists content_section_media_media_role_check; alter table public.content_section_media add constraint content_section_media_media_role_check check (media_role = any (array['SINGLE_IMAGE','GALLERY_IMAGE','VIDEO_EMBED','VIDEO_FILE','ATTACHMENT']::text[]));

@@ -1,8 +1,3 @@
--- Repair the live media_assets RLS predicate.
--- The previous live policy compared content_media.media_id to contents.id.
--- This migration keeps the bucket private and allows public metadata reads
--- only when the asset is linked to non-deleted published content.
-
 drop policy if exists "public media used by published content" on public.media_assets;
 
 create policy "public media used by published content"
