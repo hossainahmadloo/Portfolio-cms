@@ -34,7 +34,7 @@ async function getPublishedContent(contentType: "ARTICLE" | "CASE_STUDY", limit:
     const coverLink = (row as any).content_media?.find((link: any) => link.usage_type === "COVER");
     const asset = Array.isArray(coverLink?.media_assets) ? coverLink.media_assets[0] : coverLink?.media_assets;
     let coverUrl: string | null = null;
-    let coverAlt: string | null = asset?.alt_text ?? null;
+    const coverAlt: string | null = asset?.alt_text ?? null;
     if (asset?.storage_path && asset?.bucket_id) {
       const { data: signed } = await supabase.storage.from(asset.bucket_id).createSignedUrl(asset.storage_path, 3600);
       coverUrl = signed?.signedUrl ?? null;

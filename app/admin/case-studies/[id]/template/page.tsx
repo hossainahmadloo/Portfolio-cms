@@ -1,4 +1,5 @@
 import {notFound,redirect} from "next/navigation";
+import Link from "next/link";
 import {createClient} from "@/lib/supabase/server";
 import {applyCaseStudyTemplate} from "../../../actions";
 export default async function ChooseCaseStudyTemplate({params,searchParams}:{params:Promise<{id:string}>,searchParams:Promise<{error?:string}>}){
@@ -15,6 +16,6 @@ export default async function ChooseCaseStudyTemplate({params,searchParams}:{par
  {error&&<div className="notice error">انتخاب تمپلیت انجام نشد. دوباره تلاش کن.</div>}
  <form action={applyCaseStudyTemplate} className="template-choice-grid"><input type="hidden" name="content_id" value={id}/>
  {(templates??[]).map((v:any)=><label className="template-choice" key={v.id}><input type="radio" name="template_version_id" value={v.id} required/><span className="template-choice-body"><strong>{v.templates.name}</strong><span>{descriptions[v.templates.template_type]??v.templates.description}</span><small>نسخه {v.version_number}</small></span></label>)}
- <div className="template-choice-footer"><a className="btn" href="/admin/case-studies">انصراف</a><button className="btn primary">تأیید تمپلیت و ورود به ویرایشگر</button></div>
+ <div className="template-choice-footer"><Link className="btn" href="/admin/case-studies">انصراف</Link><button className="btn primary">تأیید تمپلیت و ورود به ویرایشگر</button></div>
  </form></>;
 }
