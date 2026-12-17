@@ -494,3 +494,15 @@ No code, database schema, data rows, Storage objects, policies, Auth settings or
 - Recursive Git tree inventory confirmed 78 entries and only 3 tracked SQL migrations versus 10 applied DB migration versions.
 - Latest Preview deployment is READY for the exact audit-document branch HEAD `042295f51e49acef767ad1836d82c34c1cb2c6eb`.
 - Phase 0 status is **COMPLETE (read-only baseline)**. Runtime role tests, authenticated browser testing and Production live-domain verification remain unperformed and must not be represented as passed.
+
+---
+
+## RPC integration package — verification update, 2026-12-17
+
+- **Application wiring implemented:** `saveContent` uses `save_content_metadata`; `recordRevision` uses `record_content_revision` and propagates errors; `publishContentNow` uses `publish_content`. The editor now has separate Save and Publish controls.
+- **Frontend verification:** [Run #16](https://github.com/hossainahmadloo/Portfolio-cms/actions/runs/50048854480) passed Lint, Type Check, 4 CMS action contract tests and Production Build.
+- **Database verification:** [Run #61](https://github.com/hossainahmadloo/Portfolio-cms/actions/runs/50048854403) passed clean bootstrap of all 15 migrations, 91 pgTAP assertions across 4 files, migration reconciler tests and schema lint.
+- **Boundary:** verification ran only on the ephemeral CI database. Read-only inspection confirms the shared Supabase project still lacks the three RPCs and `content_publications`; no remote migration was applied.
+- **Open critical dependency:** public routes still fall back to mutable working tables unless `CMS_PUBLISHED_SNAPSHOT_READS === "true"`. Consequently, the DB snapshot invariant passes, but end-to-end public isolation after Save is not yet verified. Snapshot route cutover and runtime testing remain required.
+- **Other open risks:** non-metadata mutations are not yet transactionally coupled to revision recording; create is not atomic; Restore and scheduled publication still need their own complete integration work.
+- Production and the shared database remain unchanged.

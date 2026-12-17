@@ -586,3 +586,32 @@ All document changes are on the development branch. No merge, Production migrati
 - The legacy create path inserts a Draft and its template sections before recording the first revision; full atomic create remains outside this package.
 - Public routes still need the separate Published Snapshot read-path cutover before Save/Publish safety is complete end to end.
 
+---
+
+## RPC integration package — final verification, 2026-12-17
+
+### Development branch
+- Verified branch head: `67dcd20f38275fb6ce3d4cdaf5c961e88aa33fc2`.
+- `saveContent` calls `save_content_metadata` for existing content. The submitted form no longer contains a hidden Published status; Save returns to the editor and does not revalidate or redirect to a public content route.
+- The legacy create branch always creates a Draft and records its initial revision.
+- `recordRevision` calls `record_content_revision`; database errors and empty results fail the action instead of being silently ignored.
+- `publishContentNow` calls `publish_content`; the previous direct status update plus separate revision insert were removed.
+- The editor now exposes distinct Save and Publish actions. Save is labelled «ذخیره تغییرات» and Publish «انتشار در سایت».
+
+### Verified CI evidence
+- Frontend CI [Run #16](https://github.com/hossainahmadloo/Portfolio-cms/actions/runs/50048854480): Lint, Type Check, 4/4 CMS action contract tests and Production Build passed.
+- Database CI [Run #61](https://github.com/hossainahmadloo/Portfolio-cms/actions/runs/50048854403): clean ephemeral Supabase database bootstrap passed with all 15 repository migrations; 91 pgTAP assertions across 4 files passed; migration reconciler tests passed; public schema lint reported no errors.
+- The pgTAP test `004_transactional_publish.test.sql` verifies Save does not change publication status or create/replace a public snapshot, and that Save after Publish does not change the published snapshot or its revision pointer.
+- The application contract tests verify that the Next.js actions call the intended RPCs and the editor separates Save from Publish.
+
+### Important end-to-end boundary — NOT VERIFIED
+- A read-only query against the shared Supabase project returned NULL for `save_content_metadata`, `record_content_revision`, `publish_content` and `content_publications`. The additive migrations have not been applied to the shared project.
+- The public homepage and content detail route still use the legacy mutable-table reader whenever `CMS_PUBLISHED_SNAPSHOT_READS` is not exactly `true`. The actual Preview/Production environment-variable value has not been verified in this package.
+- Therefore the database-level invariant is verified in isolated CI, but the live public website is **not yet proven** to remain unchanged after Save. A runtime end-to-end test is blocked until the additive migrations and Snapshot route cutover are available in an isolated database or explicitly approved shared environment.
+- No remote migration, live data mutation, Storage/RLS/Auth change, or Production deployment was performed.
+
+### Remaining risks
+- Section, block, media, taxonomy and relation mutations still perform their data write and revision recording as separate requests. The helper now creates a complete revision and propagates errors, but these mutations are not yet atomic as a whole.
+- The legacy create path inserts a Draft and template sections before recording its first revision; atomic create is still open.
+- Transactional Restore, scheduled-publication cutover and public Snapshot route cutover remain open.
+- Do not mark the complete Save-to-publication workflow production-ready until the public route cutover and runtime Save → unchanged public snapshot → Publish → changed public snapshot test pass.
