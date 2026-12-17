@@ -8,6 +8,7 @@
 import { readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import process from "node:process";
+import { pathToFileURL } from "node:url";
 
 const VERSION_RE = /^\d{14}$/;
 const MIGRATION_FILE_RE = /^(\d{12}|\d{14})_(.+)\.sql$/i;
@@ -254,7 +255,13 @@ async function main() {
   if (options.strict && hasDrift) process.exitCode = 1;
 }
 
-main().catch((error) => {
-  process.stderr.write(`Error: ${error.message}\n`);
-  process.exitCode = 2;
-});
+const isDirectExecution =
+  process.argv[1] &&
+  pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url;
+
+if (isDirectExecution) {
+  main().catch((error) => {
+    process.stderr.write(`Error: ${error.message}\n`);
+    process.exitCode = 2;
+  });
+}
