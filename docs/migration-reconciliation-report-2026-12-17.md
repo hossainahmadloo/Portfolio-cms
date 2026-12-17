@@ -77,6 +77,6 @@ The exact database-history-to-repository comparison was performed read-only and 
 - Version alignment in the development branch: complete.
 - Duplicate-index cleanup: not performed; pending usage and ownership review.
 - Clean database bootstrap in isolated CI: passed Run #8.
-- Migration reconciler CLI/unit tests: 6/6 passed in Run #14; CLI help check passed.
+- Migration reconciler CLI/unit tests: 5/5 passed in Run #14; CLI help check passed.
 - New incremental migrations: not yet created or applied.
 - Production: unchanged.
