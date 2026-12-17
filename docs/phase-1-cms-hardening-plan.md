@@ -15,10 +15,11 @@ Improve the existing CMS without replacing it. The work is split into database/m
 ### Database and migrations
 - Supabase project is `ACTIVE_HEALTHY`, PostgreSQL 17.11, region `eu-west-2`.
 - Database migration history contains 10 applied versions.
-- The development branch contains 3 tracked SQL migration files.
-- There are no exact version matches between those two inventories.
-- Three names are possible timestamp mismatches; seven applied migrations have no same-name candidate in the tracked migration folder.
-- No migration equivalence has been proven. No historical SQL will be reconstructed from names or current schema alone.
+- The development branch now contains 10 SQL migration files with the exact 14-digit versions from the database history.
+- All 10 SQL statement bodies were recovered from `supabase_migrations.schema_migrations.statements` and compared against the repository files; all match (only final-newline differences on eight files).
+- The previous three 12-digit filenames were replaced by their original 14-digit database versions. Seven missing files were restored from the authoritative history statements.
+- No historical SQL was guessed, and no SQL was replayed against the live database.
+- A clean bootstrap in isolated CI is not yet executed; this is the remaining migration validation gate.
 
 ### Data
 - 15 active contents: 7 Published and 8 Draft.
@@ -44,6 +45,7 @@ Improve the existing CMS without replacing it. The work is split into database/m
 | H-09 | Media operations have failure windows | High | Upload/metadata and replacement/removal steps are not atomic; failures can leave orphaned files or broken associations. |
 | H-10 | No automated test suite/CI workflow found | High | Package scripts expose build/lint/typecheck and migration-reconcile tests only; no CMS behavior tests are tracked. |
 | H-11 | Scheduled publishing bypasses revision and snapshot workflow | High | Active `pg_cron` job `portfolio-cms-publish-due` directly updates `contents` to `PUBLISHED`; it does not create a complete revision or update the planned `content_publications` snapshot. |
+| H-12 | Two duplicate indexes exist outside the recovered migration history | Medium | The baseline creates one `key text_pattern_ops` index on `kv_store_9cc30208`; live schema has three identical indexes. Table is empty and no repo reference was found, but platform ownership is unconfirmed. |
 
 ### Advisor findings
 - One duplicate-index group on `public.kv_store_9cc30208` (three identical key indexes).
@@ -55,14 +57,15 @@ These are review items, not automatic deletion instructions. Do not remove polic
 
 ## 3. Recommended implementation sequence
 
-### Phase 1A — Migration source reconciliation (blocking)
-1. Recover original migration SQL from authoritative source control/history where possible.
-2. Compare candidate SQL contents with the applied history and current schema; names alone are insufficient.
-3. Decide a reviewed strategy for clean bootstrap and existing-database adoption.
-4. Do not reset the database, replay applied migrations, mutate migration history or synthesize missing historical SQL.
-5. Only after reconciliation, create additive forward-only migration files on the development branch.
+### Phase 1A — Migration source reconciliation (source recovery complete; clean bootstrap blocking)
+1. Recover original SQL from the authoritative `supabase_migrations.schema_migrations.statements` ledger. **Done: all 10 statements recovered.**
+2. Compare every stored statement with its versioned repository file. **Done: 10/10 SQL bodies match.**
+3. Keep the recovered historical files immutable and use the 14-digit versions recorded by Supabase. **Done.**
+4. Validate a clean bootstrap in an ephemeral Supabase stack inside GitHub Actions. **Pending.**
+5. Do not reset the live database, replay applied migrations, mutate migration history or synthesize historical SQL.
+6. After clean bootstrap passes, create only additive forward-only migration files using `supabase migration new <name>`.
 
-**Exit criteria:** a reviewed migration inventory, explicit unresolved gaps, a reproducible clean bootstrap plan and a forward-only plan for an existing database.
+**Exit criteria:** historical inventory and SQL source are reconciled (done); clean bootstrap and schema assertions pass in isolated CI (pending); forward-only migration workflow is documented and repeatable.
 
 ### Phase 1B — Revision and publication safety
 1. Add a published snapshot read model while retaining existing working tables.
@@ -134,7 +137,7 @@ Therefore:
 
 ## 7. Blockers before schema implementation
 
-1. Migration history/repository drift remains unresolved.
+1. Historical migration source/version drift is resolved in GitHub; clean bootstrap in isolated CI remains unverified.
 2. Preview and Production share the database; an isolated database is required for test fixtures and migration validation.
 3. Public route inventory and Storage policy migration must be completed before changing public RLS access.
 4. Current legacy revisions are incomplete and must not be treated as fully restorable.
