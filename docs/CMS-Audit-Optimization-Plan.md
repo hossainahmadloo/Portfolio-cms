@@ -187,6 +187,14 @@ Build موفق، رفتار RLS، آپلود واقعی، restore، autosave ی�
 - **Dependencies:** A-01 تا A-10؛ انتخاب test runner؛ محیط تست امن و fixtureها.
 - **Acceptance:** typecheck/lint/build در CI؛ تست lifecycle/restore/revision failure؛ تست RLS برای سه role؛ renderer برای payload قدیم/جدید؛ E2E از Draft تا Preview و Publish؛ عدم وابستگی به داده Production.
 
+### A-16 — انتشار زمان‌بندی‌شده از مسیر اتمیک Publish عبور نمی‌کند
+- **Severity:** High | **Status:** OPEN | **Confidence:** Verified (read-only database inspection, 2026-12-17)
+- **Evidence:** Job فعال `portfolio-cms-publish-due` در `pg_cron` هر دقیقه مستقیماً `contents` را از `SCHEDULED` به `PUBLISHED` تغییر می‌دهد و `published_at` را تنظیم می‌کند. این دستور Revision ایجاد نمی‌کند و `content_publications` را به‌روزرسانی نمی‌کند. پس از انتقال سایت عمومی به Snapshot، این مسیر محتوای زمان‌بندی‌شده را منتشر نخواهد کرد؛ همچنین زنجیره تاریخچه انتشار فعلی ناقص می‌ماند.
+- **Related objects:** `cron.job` با نام `portfolio-cms-publish-due`; `contents`; `content_revisions`; planned `content_publications`.
+- **Solution:** job زمان‌بندی‌شده باید همان عملیات دیتابیسی اتمیک Publish را فراخوانی کند که انتشار دستی استفاده می‌کند. تغییر وضعیت، ایجاد Revision کامل و جایگزینی Snapshot باید در یک transaction انجام شوند؛ retry باید idempotent باشد.
+- **Dependencies:** A-01، A-02، A-03، A-09؛ قرارداد `content_publications)؛ تست محیط ایزوله.
+- **Acceptance:** محتوای due فقط پس از ایجاد Revision و Snapshot به Published تبدیل شود؛ شکست هر بخش کل عملیات را rollback کند؛ اجرای مجدد Revision تکراری نسازد؛ محتوای هنوز due نشده تغییر نکند؛ انتشار دستی و زمان‌بندی‌شده خروجی Snapshot یکسان تولید کنند.
+
 ## 5. ترتیب اجرای پیشنهادی
 
 | فاز | تمرکز | موارد | خروجی |
