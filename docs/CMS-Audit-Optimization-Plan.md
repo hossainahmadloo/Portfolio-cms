@@ -1,10 +1,10 @@
 # CMS Audit & Optimization Plan
 ## برنامه ممیزی و بهینه‌سازی CMS
 
-**Status:** Draft — baseline recorded, implementation not started  
+**Status:** Active execution plan — baseline recorded; implementation not started  
 **Created:** 2026-12-17  
 **Repository:** hossainahmadloo/Portfolio-cms  
-**Target branch:** feat/streamlined-content-creation
+**Target branch:** feat/migration-reconciliation-tool
 
 ---
 
@@ -68,25 +68,25 @@ Build موفق، رفتار RLS، آپلود واقعی، restore، autosave ی�
 ## 4. فهرست یافته‌ها
 
 ### A-01 — بازیابی Revision غیرتراکنشی و تغییر شناسه‌ها
-- **Severity:** Critical | **Status:** OPEN | **Confidence:** Observed
-- **Evidence:** طبق بررسی قبلی، restoreRevision ابتدا محتوا را update می‌کند، سپس سکشن‌ها را حذف و در چند درخواست جداگانه بازسازی می‌کند. شکست میانه عملیات می‌تواند درخت محتوا را ناقص کند؛ شناسه‌های سکشن/بلاک نیز مجدداً ساخته می‌شوند.
-- **Files/tables:** فایل Server Action حاوی restoreRevision (مسیر دقیق در شروع فاز تأیید شود)؛ contents، content_sections، content_blocks، content_revisions.
+- **Severity:** Critical | **Status:** OPEN | **Confidence:** Verified (code inspection, 2026-12-17)
+- **Evidence:** در `app/admin/actions.ts`، `restoreRevision` ابتدا `contents` را update می‌کند، سپس `content_sections` را جداگانه حذف و مجدداً insert می‌کند و بعد `content_blocks` را insert می‌کند. این عملیات transaction واحد نیست؛ خطای delete نیز بررسی نمی‌شود. شناسه سکشن‌ها و blockها در restore دوباره ساخته می‌شود. Snapshot فعلی فقط `content` و `sections` (با `content_blocks` تو‌در‌تو) را نگه می‌دارد و associationهای مدیا، taxonomy و relation را پوشش نمی‌دهد.
+- **Files/tables:** `app/admin/actions.ts`; `contents`, `content_sections`, `content_blocks`, `content_revisions`, `content_media`, `content_section_media`, `content_taxonomies`, `content_relations`.
 - **Solution:** انتقال restore به عملیات دیتابیسی اتمیک با اعتبارسنجی revision و حفظ شناسه‌های پایدار تا حد ممکن. رفتار شناسه‌های فرزند و داده‌های وابسته پیش از پیاده‌سازی مشخص شود.
 - **Dependencies:** snapshot دیتابیس؛ بررسی schema و FKها؛ fixture غیرProduction؛ تصمیم حفظ ID در Content Modeling.
 - **Acceptance:** restore یا کامل انجام شود یا هیچ تغییری ندهد؛ شکست تزریق‌شده در هر مرحله محتوای نیمه‌کاره باقی نگذارد؛ ارتباط مدیا/taxonomy/relation معتبر بماند؛ رفتار ID مستند و تست شود.
 
 ### A-02 — خطای ثبت Revision نادیده گرفته می‌شود
-- **Severity:** High | **Status:** OPEN | **Confidence:** Observed
-- **Evidence:** helper مربوط به recordRevision طبق ممیزی قبلی نتیجه insert در content_revisions را بررسی نمی‌کند؛ ممکن است ذخیره محتوا موفق به نظر برسد ولی snapshot تاریخچه ثبت نشده باشد.
-- **Files/tables:** helper/action مربوط به recordRevision؛ content_revisions.
+- **Severity:** High | **Status:** OPEN | **Confidence:** Verified (code inspection, 2026-12-17)
+- **Evidence:** helper `recordRevision` در `app/admin/actions.ts` نتیجه خواندن content، sections و آخرین revision را اعتبارسنجی نمی‌کند و نتیجه insert در `content_revisions` را نیز بررسی نمی‌کند. بنابراین action فراخواننده می‌تواند پس از شکست ثبت Revision ادامه یابد و موفقیت گمراه‌کننده گزارش کند.
+- **Files/tables:** `app/admin/actions.ts`; `content_revisions`, `contents`, `content_sections`, `content_blocks`.
 - **Solution:** بررسی صریح خطای insert و تعیین سیاست واحد: ذخیره و revision اتمیک باشند یا شکست revision شفاف اعلام و retry امن فراهم شود.
 - **Dependencies:** تصمیم A-01؛ تعریف رفتار خطا در UX.
 - **Acceptance:** خطا در پاسخ action و log قابل تشخیص باشد؛ پیام موفقیت گمراه‌کننده نمایش داده نشود؛ تست موفق/ناموفق و retry بدون revision تکراری وجود داشته باشد.
 
 ### A-03 — ابهام در تفکیک Save، Draft و Publish
-- **Severity:** Critical | **Status:** OPEN | **Confidence:** Needs recheck
-- **Evidence:** در ممیزی قبلی گزارش شد saveContent مقدار publication_status='PUBLISHED' را hardcode می‌کند؛ در مقابل PRD و Implementation Status از چرخه Draft/Preview/Publish صحبت می‌کنند. کد و تصمیم محصول باید دوباره بررسی شوند.
-- **Files/tables:** action حاوی saveContent؛ contents.publication_status؛ PRD و workflow addendum.
+- **Severity:** Critical | **Status:** OPEN | **Confidence:** Verified (code inspection, 2026-12-17)
+- **Evidence:** `saveContent` در `app/admin/actions.ts` مقدار `publication_status: "PUBLISHED"` را hardcode می‌کند و timestamp انتشار را تنظیم می‌کند. فرم `app/admin/[id]/page.tsx` نیز hidden input با مقدار `PUBLISHED` دارد و دکمه‌ها «ذخیره و انتشار محتوا» هستند. علاوه بر این، صفحه عمومی از جداول mutable یعنی `contents` و `content_sections` می‌خواند؛ پس تغییر working content می‌تواند representation عمومی را تغییر دهد. اصلاح Save به Draft پیش از جداسازی read model انتشار، محتوای فعلی را از مسیر عمومی خارج می‌کند؛ تغییر باید با مهاجرت به Published Snapshot هماهنگ شود.
+- **Files/tables:** `app/admin/actions.ts`; `app/admin/[id]/page.tsx`; `app/page.tsx`; `app/content/[slug]/page.tsx`; `contents.publication_status`; PRD و workflow addendum.
 - **Solution:** تعریف state transition صریح و تفکیک «ذخیره پیش‌نویس»، «پیش‌نمایش» و «انتشار». Save عادی نباید بدون تصمیم محصول انتشار عمومی ایجاد کند.
 - **Dependencies:** بررسی PRD جاری؛ تأیید مالک محصول؛ تست RLS و public listing.
 - **Acceptance:** Save پیش‌نویس وضعیت انتشار را تغییر ندهد؛ فقط action انتشار وضعیت Published بدهد؛ Draft از مسیر عمومی دیده نشود؛ Preview مدیر بدون انتشار کار کند؛ transitionها در PRD ثبت شوند.
@@ -132,9 +132,9 @@ Build موفق، رفتار RLS، آپلود واقعی، restore، autosave ی�
 - **Acceptance:** در صورت تأیید نیاز، یک asset در دو context metadata متفاوت داشته باشد؛ داده فعلی حفظ شود؛ editor و renderer از metadata هم‌خوان استفاده کنند؛ PRD و Content Modeling پیش از migration sync شوند.
 
 ### A-09 — ناسازگاری احتمالی Migration history و فایل‌های migration مخزن
-- **Severity:** Critical | **Status:** OPEN | **Confidence:** Needs recheck
-- **Evidence:** بررسی قبلی تعداد migrationهای ثبت‌شده در DB را بیشتر از فایل‌های SQL موجود در repo گزارش کرده است.
-- **Files/tables:** پوشه migrationهای Supabase (مسیر دقیق تأیید شود)؛ migration history؛ schema فعلی.
+- **Severity:** Critical | **Status:** OPEN | **Confidence:** Verified (read-only DB/repository comparison, 2026-12-17)
+- **Evidence:** تاریخچه زنده Supabase شامل ۱۰ رکورد migration است؛ شاخه توسعه مخزن فقط ۳ فایل SQL دارد. تطبیق دقیق version برابر صفر است؛ ۳ مورد صرفاً candidate هم‌نام با timestamp متفاوت‌اند و ۷ رکورد history فاقد candidate هم‌نام‌اند. هیچ معادل‌بودن SQL اثبات نشده است. گزارش جزئی: `docs/migration-reconciliation-report-2026-12-17.md`.
+- **Files/tables:** `supabase/migrations/*`; `supabase_migrations.schema_migrations`; گزارش تطبیق Migration.
 - **Solution:** مقایسه کامل history، فایل‌های versioned و schema live؛ تولید drift report. فایل گمشده با حدس بازسازی یا دوباره اجرا نشود.
 - **Dependencies:** دسترسی read-only به DB و repo؛ توقف تغییر schema تا روشن شدن drift.
 - **Acceptance:** اختلاف‌ها و علتشان مستند شود؛ اجرای migration در محیط تازه schema مورد انتظار بسازد؛ migration قدیمی روی Production دوباره اجرا نشود؛ rollback یا forward-fix آینده مستند باشد.
