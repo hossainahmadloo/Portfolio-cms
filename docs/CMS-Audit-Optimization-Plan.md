@@ -203,6 +203,14 @@ Build موفق، رفتار RLS، آپلود واقعی، restore، autosave ی�
 - **Dependencies:** تأیید مالکیت جدول؛ تست query و schema در محیط ایزوله؛ بررسی دسترسی و RLS.
 - **Acceptance:** یک index از نوع `text_pattern_ops` باقی بماند؛ PK حفظ شود؛ queryهای مرتبط و دسترسی جدول پس از cleanup تست شوند؛ Production بدون تأیید تغییر نکند.
 
+### A-18 — حفاظت از رسانه‌های مورد استفاده در Published Snapshot
+- **Severity:** High | **Status:** OPEN — required before public snapshot cutover | **Confidence:** Verified code path + planned architecture
+- **Evidence:** تابع `removeMedia` فقط ارتباط‌های جاری `content_media` و `content_section_media` را بررسی می‌کند؛ سپس فایل Storage را حذف می‌کند و بعد `media_assets.deleted_at` را ثبت می‌کند. پس از انتقال سایت عمومی به Snapshot، حذف ارتباط از working copy نباید باعث حذف فایلی شود که Snapshot منتشرشده هنوز به آن ارجاع می‌دهد. همچنین حذف Storage و soft-delete دیتابیس یک عملیات اتمیک نیستند.
+- **Files/tables:** `app/admin/actions.ts`؛ `media_assets`؛ `content_media`؛ `content_section_media`؛ planned `content_publications.snapshot.media_objects`.
+- **Solution:** پیش از حذف، تمام Snapshotهای عمومی را بر اساس `bucket_id + storage_path` بررسی کن. فایل فقط وقتی قابل پاک‌سازی است که هیچ Snapshot عمومی به آن ارجاع ندهد. جایگزینی رسانه باید دو مرحله‌ای باشد: انتشار Snapshot جدید، سپس cleanup.
+- **Dependencies:** A-03؛ قرارداد media manifest در Content Modeling؛ سیاست‌های Storage مبتنی بر Snapshot.
+- **Acceptance:** فایل مورد استفاده در Snapshot عمومی حذف نشود؛ پس از Publish نسخه جدید و حذف آخرین reference عمومی، cleanup مجاز باشد؛ شکست حذف Storage/DB باعث metadata یا فایل orphan نشود؛ تست رسانه Article و Case Study در CI.
+
 ## 5. ترتیب اجرای پیشنهادی
 
 | فاز | تمرکز | موارد | خروجی |
