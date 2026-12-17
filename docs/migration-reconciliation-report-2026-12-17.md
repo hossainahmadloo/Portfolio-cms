@@ -11,7 +11,7 @@
 - All 10 stored SQL statements were recovered from that authoritative database history using read-only queries.
 - The three previously tracked SQL files were compared against their corresponding stored statements. Two matched exactly; the third matched exactly after removing its explanatory SQL comments.
 - Ten correctly versioned migration files were restored to the repository using the exact SQL stored in the database. The three legacy 12-digit filenames were removed after their content was mapped to the original 14-digit database versions.
-- Every restored file was compared with its stored database statement. All 10 SQL bodies match exactly after trimming only the final newline.
+- Every restored file was compared with its stored database statement. Two files are byte-for-byte identical; the other eight differ only by one final newline. All 10 SQL bodies otherwise match exactly.
 - No SQL was executed or replayed. No database schema, data, migration history, Storage object, policy, Auth setting or deployment was changed.
 
 ## Reconciled result
@@ -28,7 +28,7 @@
 | Duplicate repository file versions | 0 |
 | SQL statement bodies matching stored history | 10 / 10 |
 
-<badge>Reconciled</badge>
+**Status: Reconciled**
 
 ## Recovered migration inventory
 
