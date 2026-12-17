@@ -562,3 +562,27 @@ All document changes are on the development branch. No merge, Production migrati
 - The shared Supabase project remains unchanged: 10 migration-history rows; no `content_publications` table; no `is_restorable` column; 15 active contents, 1 soft-deleted content, 112 sections and 43 revisions.
 - Reserved test fixture ID `...c001` is absent.
 - No remote migration, data, Storage, RLS, Auth or Production deployment was performed.
+
+---
+
+## Application RPC wiring — 2026-12-17
+
+### Code changes prepared on development branch
+- `saveContent` now sends existing-content metadata to `save_content_metadata`; it no longer forces `PUBLISHED`, writes `published_at`, or revalidates/redirects to the public page after Save.
+- The legacy create branch now always creates a Draft and records its initial revision; it does not honor a submitted Published status.
+- `recordRevision` now calls `record_content_revision` and throws on database errors or an empty RPC result. Revision numbering and complete snapshot creation are delegated to the database.
+- `publishContentNow` now calls `publish_content`; the direct status update and second non-transactional revision write have been removed.
+- Added static CMS action contract tests and wired them into Frontend CI.
+- Added the Save/Publish transaction contract to the PRD and Content Modeling documents.
+
+### Verification state
+- Code and test changes are committed on the development branch; CI verification is pending.
+- Existing pgTAP coverage in `004_transactional_publish.test.sql` verifies that Save leaves publication status and public snapshot unchanged, and that a later Save does not replace the published revision pointer.
+- The new application contract tests verify that the Next.js actions call the intended RPCs and do not regress to direct lifecycle updates.
+- No remote Supabase migration, shared-database data mutation, Storage change, RLS/Auth change or Production deployment was performed.
+
+### Remaining risks
+- Section, block, media, taxonomy and relation mutations still call the shared revision helper after their own separate writes; they are not yet one atomic mutation-plus-revision transaction.
+- The legacy create path inserts a Draft and its template sections before recording the first revision; full atomic create remains outside this package.
+- Public routes still need the separate Published Snapshot read-path cutover before Save/Publish safety is complete end to end.
+

@@ -64,6 +64,9 @@ jobs:
       - name: Type check
         run: npm run typecheck
 
+      - name: CMS action contract tests
+        run: npm run test:cms-actions
+
       - name: Production build
         run: npm run build
 

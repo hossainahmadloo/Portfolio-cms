@@ -9,7 +9,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "reconcile:migrations": "node scripts/reconcile-migrations.mjs",
-    "test:migration-reconcile": "node --test scripts/reconcile-migrations.test.mjs"
+    "test:migration-reconcile": "node --test scripts/reconcile-migrations.test.mjs",
+    "test:cms-actions": "node --test scripts/cms-actions-contract.test.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "0.12.7",

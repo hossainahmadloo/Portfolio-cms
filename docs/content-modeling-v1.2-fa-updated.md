@@ -1075,3 +1075,21 @@ The editor is a set of type-aware authoring workflows over the existing content 
 - `save_content_metadata(content_id, payload, change_summary)` updates editable metadata and creates a MANUAL_SAVE revision in the same database transaction. It rejects lifecycle fields such as `publication_status`, `published_at`, `scheduled_at` and `deleted_at`; it does not change the Published Snapshot.
 - `publish_content(content_id, change_summary)` validates the content, changes publication state, creates a PUBLISH revision, builds the public snapshot and updates `content_publications` in the same transaction. Any failure rolls back the status, revision and snapshot together.
 - These functions are prepared in migration `20261217101601_revision_and_manual_publish.sql` and CI-tested. The current application actions have not yet been refactored to call them. Do not treat the feature as active until the matching code and public-route cutover are complete.
+
+---
+
+## قرارداد داده‌ای Save و Published Snapshot — 2026-12-17
+
+### تفکیک Working Copy و نسخه عمومی
+- `contents` و روابط محتوایی آن منبع Working Copy [نسخه در حال ویرایش] هستند.
+- `content_publications` منبع نسخه عمومی منتشرشده است.
+- Save اطلاعات Metadata [فراداده] باید از `save_content_metadata` استفاده کند و در همان تراکنش یک Revision کامل از نوع `MANUAL_SAVE` ثبت کند.
+- تابع `save_content_metadata` نباید فیلدهای چرخه انتشار شامل `publication_status`، `published_at`، `scheduled_at` و `deleted_at` را بپذیرد.
+- ثبت Revision مستقل باید از `record_content_revision` عبور کند؛ شماره نسخه، زنجیره `based_on_revision_id`، Snapshot کامل و `is_restorable` در دیتابیس تعیین می‌شوند.
+- انتشار دستی باید از `publish_content` انجام شود؛ تغییر وضعیت، ثبت Revision از نوع `PUBLISH`، ساخت Snapshot عمومی و تغییر اشاره‌گر انتشار باید در یک تراکنش باشند.
+- Save پس از انتشار فقط Working Copy و تاریخچه را تغییر می‌دهد؛ Snapshot عمومی تا Publish بعدی ثابت می‌ماند.
+- خطا در هر RPC باید عملیات متناظر را ناموفق کند و نباید به‌عنوان ذخیره یا انتشار موفق نمایش داده شود.
+
+### مرز فعلی پیاده‌سازی
+- این قرارداد برای Save اطلاعات اصلی، ثبت Revision از مسیر helper و Publish دستی اعمال می‌شود.
+- تغییرات سکشن، بلاک، مدیا، Taxonomy [دسته‌بندی] و Relation [ارتباط] هنوز در همه مسیرها با ثبت Revision در یک تراکنش مشترک نیستند؛ تا زمان تکمیل آن RPCها، این ریسک باید در وضعیت پیاده‌سازی باز بماند.

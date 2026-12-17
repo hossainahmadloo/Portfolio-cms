@@ -8,9 +8,58 @@ import { sanitizeRichHtml } from "@/lib/rich-text";
 const schema=z.object({title:z.string().min(1).max(180),internal_name:z.string().min(1).max(180),slug:z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),content_type:z.enum(["PROFILE","CASE_STUDY","PROJECT","AI_PRODUCT","ARTICLE","RESOURCE"]),publication_status:z.enum(["DRAFT","REVIEW","SCHEDULED","PUBLISHED","ARCHIVED"]),excerpt:z.string().optional(),description:z.string().optional(),seo_title:z.string().optional(),seo_description:z.string().optional(),scheduled_at:z.string().optional(),template_version_id:z.preprocess(v=>v===""?null:v,z.string().uuid().nullable().optional())});
 async function requireAdmin(){const s=await createClient();const {data}=await s.auth.getClaims();const claims=data?.claims;if(!claims||claims.app_metadata?.role!=="admin")redirect("/login");return s;}
 async function contentEditorPath(s:any,id:string){const {data}=await s.from("contents").select("content_type").eq("id",id).maybeSingle();return data?.content_type==="ARTICLE"?"/admin/articles/"+id:data?.content_type==="CASE_STUDY"?"/admin/case-studies/"+id:"/admin/"+id;}
-export async function saveContent(form:FormData){const s=await requireAdmin();const parsed=schema.safeParse(Object.fromEntries(form.entries()));if(!parsed.success)redirect("/admin?error=validation");const v=parsed.data;const id=String(form.get("id")||"");const payload={...v,publication_status:"PUBLISHED" as const,...(v.template_version_id!==undefined?{template_version_id:v.template_version_id||null}:{}),excerpt:v.excerpt||null,description:v.description||null,scheduled_at:null,published_at:new Date().toISOString()};let previousPublishedAt:string|null=null;if(id){const {data:previous}=await s.from("contents").select("published_at").eq("id",id).single();previousPublishedAt=previous?.published_at??null;}const result=id?await s.from("contents").update({...payload,published_at:payload.publication_status==="PUBLISHED"?(previousPublishedAt??new Date().toISOString()):null}).eq("id",id).select("id,slug").single():await s.from("contents").insert(payload).select("id,slug").single();if(result.error)redirect("/admin?error=save"); if(!id && payload.template_version_id){const {data:defs}=await s.from("template_section_definitions").select("*").eq("template_version_id",payload.template_version_id).order("default_order");if(defs?.length){const {error:sectionError}=await s.from("content_sections").insert(defs.map(d=>({content_id:result.data.id,section_key:d.section_key,section_type:d.section_type,title:d.default_title,sort_order:d.default_order,is_required:d.is_required,is_visible:d.default_visible,source_definition_id:d.id,content_data:{}})));if(sectionError)redirect("/admin?error=sections");}}
- await recordRevision(s,result.data.id,payload.publication_status==="PUBLISHED"?"PUBLISH":"MANUAL_SAVE","ذخیره از پنل مدیریت");
- revalidatePath("/");revalidatePath("/admin");const editorPath=v.content_type==="ARTICLE"?"/admin/articles/"+result.data.id:v.content_type==="CASE_STUDY"?"/admin/case-studies/"+result.data.id:"/admin/"+result.data.id;revalidatePath(editorPath);revalidatePath("/content/"+result.data.slug);redirect("/content/"+result.data.slug+"?published=1");}
+export async function saveContent(form:FormData){
+ const s=await requireAdmin();
+ const parsed=schema.safeParse(Object.fromEntries(form.entries()));
+ if(!parsed.success)redirect("/admin?error=validation");
+
+ const v=parsed.data;
+ const id=String(form.get("id")||"");
+ const metadataPayload={
+  content_type:v.content_type,
+  internal_name:v.internal_name,
+  title:v.title,
+  slug:v.slug,
+  excerpt:v.excerpt||null,
+  description:v.description||null,
+  seo_title:v.seo_title||null,
+  seo_description:v.seo_description||null,
+  ...(v.template_version_id!==undefined?{template_version_id:v.template_version_id||null}:{})
+ };
+
+ let contentId=id;
+ if(id){
+  // Save changes only the working copy. The database function records the
+  // MANUAL_SAVE revision in the same transaction and cannot change lifecycle fields.
+  const {error}=await s.rpc("save_content_metadata",{
+   p_content_id:id,
+   p_payload:metadataPayload,
+   p_change_summary:"ذخیره از پنل مدیریت"
+  });
+  if(error)throw new Error("Failed to save content metadata and revision",{cause:error});
+ }else{
+  // Legacy create path: new content always starts as Draft, regardless of form values.
+  const {data:created,error}=await s.from("contents").insert({
+   ...metadataPayload,
+   publication_status:"DRAFT",
+   published_at:null,
+   scheduled_at:null
+  }).select("id").single();
+  if(error||!created)throw new Error("Failed to create draft content",{cause:error});
+  contentId=created.id;
+  if(v.template_version_id){
+   await seedTemplateSections(s,contentId,v.template_version_id);
+  }
+  await recordRevision(s,contentId,"MANUAL_SAVE","ایجاد پیش‌نویس از پنل مدیریت");
+ }
+
+ const editorPath=v.content_type==="ARTICLE"?"/admin/articles/"+contentId:
+  v.content_type==="CASE_STUDY"?"/admin/case-studies/"+contentId:"/admin/"+contentId;
+ revalidatePath("/admin");
+ revalidatePath(editorPath);
+ revalidatePath(v.content_type==="ARTICLE"?"/admin/articles":v.content_type==="CASE_STUDY"?"/admin/case-studies":"/admin");
+ redirect(editorPath+"?saved=1");
+}
 const persianSlugMap:Record<string,string>={"ا":"a","آ":"a","ب":"b","پ":"p","ت":"t","ث":"s","ج":"j","چ":"ch","ح":"h","خ":"kh","د":"d","ذ":"z","ر":"r","ز":"z","ژ":"zh","س":"s","ش":"sh","ص":"s","ض":"z","ط":"t","ظ":"z","ع":"a","غ":"gh","ف":"f","ق":"gh","ک":"k","گ":"g","ل":"l","م":"m","ن":"n","و":"v","ه":"h","ی":"y","ئ":"y","ء":"","ؤ":"o","ة":"h"};
 function makeSlug(title:string,id:string){const transliterated=Array.from(title.toLowerCase()).map(ch=>persianSlugMap[ch]??ch).join("");const base=transliterated.normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,90);return (base||"content")+"-"+id.slice(0,6);}
 async function seedTemplateSections(s:any,contentId:string,templateVersionId:string){const {data:defs,error}=await s.from("template_section_definitions").select("*").eq("template_version_id",templateVersionId).order("default_order");if(error)throw error;if(defs?.length){const {error:insertError}=await s.from("content_sections").insert(defs.map((d:any)=>({content_id:contentId,section_key:d.section_key,section_type:d.section_type,title:d.default_title,sort_order:d.default_order,is_required:d.is_required,is_visible:d.default_visible,source_definition_id:d.id,content_data:{}})));if(insertError)throw insertError;}}
@@ -77,10 +126,13 @@ export async function saveBlock(form:FormData){
 }
 
 async function recordRevision(s:any,contentId:string,type:"MANUAL_SAVE"|"PUBLISH"|"RESTORE"|"ARCHIVE",summary:string,basedOn?:string){
- const {data:content}=await s.from("contents").select("*").eq("id",contentId).single();
- const {data:sections}=await s.from("content_sections").select("*,content_blocks(*)").eq("content_id",contentId).order("sort_order");
- const {data:last}=await s.from("content_revisions").select("revision_number").eq("content_id",contentId).order("revision_number",{ascending:false}).limit(1).maybeSingle();
- await s.from("content_revisions").insert({content_id:contentId,revision_number:(last?.revision_number??0)+1,revision_type:type,snapshot:{content,sections:sections??[]},change_summary:summary,based_on_revision_id:basedOn??null});
+ const {data,error}=await s.rpc("record_content_revision",{
+  p_content_id:contentId,
+  p_revision_type:type,
+  p_change_summary:summary
+ });
+ if(error)throw new Error("Failed to record a complete content revision",{cause:error});
+ if(!data)throw new Error("Revision recorder returned an empty result");
 }
 export async function removeBlock(form:FormData){
  const s=await requireAdmin();const id=String(form.get("block_id")||"");const contentId=String(form.get("content_id")||"");const path=await contentEditorPath(s,contentId);
@@ -128,9 +180,32 @@ export async function removeSectionMedia(form:FormData){
  const s=await requireAdmin();const id=String(form.get("section_media_id")||"");const contentId=String(form.get("content_id")||"");const path=await contentEditorPath(s,contentId);const {error}=await s.from("content_section_media").delete().eq("id",id);if(error)redirect(path+"?error=media-delete");await recordRevision(s,contentId,"MANUAL_SAVE","حذف رسانه از سکشن");const {data:owner}=await s.from("contents").select("slug").eq("id",contentId).maybeSingle();revalidatePath(path);if(owner?.slug)revalidatePath("/content/"+owner.slug);redirect(path+"?toast=media-removed");
 }
 export async function publishContentNow(form:FormData){
- const s=await requireAdmin();const id=String(form.get("id")||"");const {data:content}=await s.from("contents").select("id,slug,title,publication_status").eq("id",id).is("deleted_at",null).maybeSingle();if(!content)redirect("/admin?error=missing");
- const {error}=await s.from("contents").update({publication_status:"PUBLISHED",published_at:new Date().toISOString(),scheduled_at:null}).eq("id",id);if(error)redirect("/admin/"+id+"?error=publish");
- await recordRevision(s,id,"PUBLISH","انتشار کامل محتوا از پنل");revalidatePath("/");revalidatePath("/content/"+content.slug);revalidatePath("/admin");redirect("/content/"+content.slug+"?published=1");
+ const s=await requireAdmin();
+ const id=String(form.get("id")||"");
+ const {data:content,error:lookupError}=await s.from("contents")
+  .select("id,slug,title,publication_status")
+  .eq("id",id)
+  .is("deleted_at",null)
+  .maybeSingle();
+ if(lookupError)throw new Error("Failed to load content before publication",{cause:lookupError});
+ if(!content)redirect("/admin?error=missing");
+
+ // The RPC atomically updates lifecycle state, records a complete PUBLISH
+ // revision and replaces the immutable public snapshot.
+ const {data:publication,error}=await s.rpc("publish_content",{
+  p_content_id:id,
+  p_change_summary:"انتشار کامل محتوا از پنل"
+ });
+ if(error)throw new Error("Transactional content publication failed",{cause:error});
+ if(!publication)throw new Error("Publication RPC returned an empty result");
+
+ revalidatePath("/");
+ revalidatePath("/content/"+content.slug);
+ revalidatePath("/admin");
+ const editorPath=content.publication_status==="ARTICLE"?"/admin/articles/"+id:
+  content.publication_status==="CASE_STUDY"?"/admin/case-studies/"+id:"/admin/"+id;
+ revalidatePath(editorPath);
+ redirect("/content/"+content.slug+"?published=1");
 }
 export async function removeMedia(form:FormData){
  const s=await requireAdmin();const id=String(form.get("media_id")||"");

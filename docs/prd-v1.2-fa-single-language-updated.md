@@ -909,3 +909,14 @@ The editor must provide:
 12. All schema changes are additive, reviewable and tested against an isolated database.
 13. Test data uses the deterministic ID and marker defined in Content Modeling; it must never be created in the shared Production database.
 14. No Production migration, data change, Auth change or deployment occurs without explicit user approval.
+
+---
+
+## قرارداد اجرایی Save و Publish — 2026-12-17
+
+- Save فقط Working Copy [نسخه در حال ویرایش] را تغییر می‌دهد و حق تغییر `publication_status`، `published_at`، `scheduled_at` یا Snapshot عمومی را ندارد.
+- ذخیره اطلاعات اصلی محتوا باید از `save_content_metadata` استفاده کند؛ این تابع تغییر Metadata [فراداده] و ایجاد Revision از نوع `MANUAL_SAVE` را در یک تراکنش انجام می‌دهد.
+- هر ثبت Revision مستقل باید از `record_content_revision` عبور کند؛ خطای ساخت Snapshot یا درج Revision باید به‌عنوان شکست عملیات گزارش شود، نه موفقیت.
+- Publish دستی باید فقط از `publish_content` عبور کند تا تغییر وضعیت، ایجاد Revision از نوع `PUBLISH` و به‌روزرسانی Published Snapshot [نسخه عمومی منتشرشده] اتمیک باشند.
+- معیار پذیرش: Save قبل و بعد از انتشار نباید Snapshot عمومی یا اشاره‌گر Revision منتشرشده را تغییر دهد؛ فقط Publish مجاز به جایگزینی آن است.
+- این قرارداد درباره Save اطلاعات اصلی و ثبت Revision است؛ عملیات مستقل سکشن، بلاک، مدیا، دسته‌بندی و روابط تا زمان انتقال هرکدام به RPC تراکنشی، همچنان ریسک پنجره شکست جداگانه دارند.
