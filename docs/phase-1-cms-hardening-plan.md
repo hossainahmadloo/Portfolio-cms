@@ -71,15 +71,16 @@ These are review items, not automatic deletion instructions. Do not remove polic
 ### Phase 1B — Revision and publication safety
 1. Add a published snapshot read model while retaining existing working tables. **Prepared and CI-tested:** migration `20261217094635_add_content_publications.sql` creates `content_publications` and the public snapshot builder. Not applied to the shared database.
 2. Backfill the seven currently published contents additively from their current live state. **SQL is included in the migration; live backfill is pending explicit approval to apply it.**
-3. Move public pages/lists to the published read model.
-4. Remove public access to mutable working tables only after public routes and Storage access are verified against the snapshot.
-5. Make Save update the working copy only.
-6. Make Publish the only operation that atomically records a publish revision and updates the public snapshot.
-7. Route scheduled publication through the same atomic Publish operation; remove the direct status-only cron update after the replacement path is verified.
-8. Replace restore with a transactional operation that restores the complete supported snapshot and creates a new revision.
-8. Mark legacy incomplete revisions as non-restorable until a safe compatibility path is proven.
+3. Add a complete revision snapshot contract and `is_restorable` flag. The 43 legacy revisions remain non-restorable; new revisions must include all supported associations.
+4. Implement a transactional content-mutation boundary: lock the content row, apply the requested mutation, create a complete revision, and link `based_on_revision_id` in one transaction.
+5. Implement atomic manual Publish, unpublish/archive and scheduled Publish. Publish must create a PUBLISH revision and replace the public snapshot in the same transaction.
+6. Refactor server actions so Save changes only the working copy, Preview remains private, and Publish is the only operation that changes the public snapshot.
+7. Move public pages and lists to the published read model. Keep existing working-table read policies until route and Storage tests pass.
+8. Replace public Storage authorization with snapshot-based media-object references; block deletion of files referenced by any active public snapshot.
+9. Remove public access to mutable working tables only after public routes and Storage access are verified against the snapshot.
+10. Replace restore with a transactional operation that restores the complete supported snapshot, preserves IDs and creates a new RESTORE revision without publishing.
 
-**Exit criteria:** save cannot publish; edits do not change the current public version; manual and scheduled publish share one atomic path; a due item cannot become Published without a revision and snapshot; restore is atomic and complete; public access cannot read unpublished working data.
+**Exit criteria:** save cannot publish; edits do not change the current public version; manual and scheduled publish share one atomic path; a due item cannot become Published without a revision and snapshot; restore is atomic and complete; legacy revisions are explicitly non-restorable; media referenced by a public snapshot cannot be deleted; public access cannot read unpublished working data.
 
 ### Phase 1C — Content Editor architecture
 1. Preserve the existing shared editor shell and separate Article / Case Study workflows.

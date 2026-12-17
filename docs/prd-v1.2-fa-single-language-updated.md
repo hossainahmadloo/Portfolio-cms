@@ -833,6 +833,10 @@ Every control that allows multiple selections must use a reusable chip-based mul
 - Every successful content mutation that is part of the revision scope must create a complete revision.
 - The mutation and revision creation must be atomic. If revision creation fails, the content mutation must roll back.
 - Revision numbering must be safe under concurrent or repeated submissions.
+- Each revision must link to the previous revision through `based_on_revision_id`; the content row must be locked while assigning the next revision number.
+- New revision snapshots must use `schema_version = 1` and include content metadata, sections, ordered blocks, content-level and section-level media associations, taxonomy IDs, relation IDs and media-object references.
+- Add `is_restorable` to `content_revisions`. Existing incomplete revisions remain `false`; new revisions become `true` only after a complete snapshot has been stored in the same transaction.
+- Restore must reject legacy/incomplete revisions and must preserve existing section/block IDs. Restore creates a new working revision and never changes the current public snapshot.
 - Revisions are immutable and individually identifiable.
 - Restore creates a new working revision based on the selected historical revision; it does not overwrite that historical revision.
 - Restore does not publish. The user must Preview and Publish separately.
