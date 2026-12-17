@@ -1,9 +1,8 @@
-import { randomUUID } from "node:crypto";
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { randomUUID } from "crypto";
+import { randomUUID } from "node:crypto";
 import { createClient } from "@/lib/supabase/server";
 import { sanitizeRichHtml } from "@/lib/rich-text";
 const schema=z.object({title:z.string().min(1).max(180),internal_name:z.string().min(1).max(180),slug:z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),content_type:z.enum(["PROFILE","CASE_STUDY","PROJECT","AI_PRODUCT","ARTICLE","RESOURCE"]),publication_status:z.enum(["DRAFT","REVIEW","SCHEDULED","PUBLISHED","ARCHIVED"]),excerpt:z.string().optional(),description:z.string().optional(),seo_title:z.string().optional(),seo_description:z.string().optional(),scheduled_at:z.string().optional(),template_version_id:z.preprocess(v=>v===""?null:v,z.string().uuid().nullable().optional())});
