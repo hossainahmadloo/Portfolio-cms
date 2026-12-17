@@ -88,19 +88,22 @@ export async function removeBlock(form:FormData){
  await recordRevision(s,contentId,"MANUAL_SAVE","حذف بلوک");revalidatePath(path);redirect(path);
 }
 export async function restoreRevision(form:FormData){
- const s=await requireAdmin();const revisionId=String(form.get("revision_id")||"");const contentId=String(form.get("content_id")||"");
- const {data:revision}=await s.from("content_revisions").select("*").eq("id",revisionId).eq("content_id",contentId).single();
- if(!revision)redirect("/admin/"+contentId+"/revisions?error=missing");
- const snapshot=revision.snapshot as any;const c=snapshot?.content;
- if(!c)redirect("/admin/"+contentId+"/revisions?error=legacy");
- const {error:updateError}=await s.from("contents").update({title:c.title,internal_name:c.internal_name,slug:c.slug,subtitle:c.subtitle,description:c.description,excerpt:c.excerpt,seo_title:c.seo_title,seo_description:c.seo_description,content_type:c.content_type,publication_status:c.publication_status,scheduled_at:c.scheduled_at,published_at:c.published_at,template_version_id:c.template_version_id}).eq("id",contentId);
- if(updateError)redirect("/admin/"+contentId+"/revisions?error=restore");
- await s.from("content_sections").delete().eq("content_id",contentId);
- for(const section of snapshot.sections??[]){const {data:newSection,error:sectionError}=await s.from("content_sections").insert({content_id:contentId,section_key:section.section_key,section_type:section.section_type,title:section.title,content_data:section.content_data,sort_order:section.sort_order,is_visible:section.is_visible,is_required:section.is_required,source_definition_id:section.source_definition_id}).select("id").single();if(sectionError||!newSection)redirect("/admin/"+contentId+"/revisions?error=restore-sections");const blocks=section.content_blocks??[];if(blocks.length){const {error:blockError}=await s.from("content_blocks").insert(blocks.map((b:any)=>({section_id:newSection.id,block_type:b.block_type,block_data:b.block_data,sort_order:b.sort_order})));if(blockError)redirect("/admin/"+contentId+"/revisions?error=restore-blocks");}}
- await recordRevision(s,contentId,"RESTORE","بازیابی نسخه "+revision.revision_number,revision.id);
- revalidatePath("/");revalidatePath("/admin/"+contentId);redirect("/admin/"+contentId+"?saved=restored");
-}
+ const s=await requireAdmin();
+ const revisionId=String(form.get("revision_id")||"");
+ const contentId=String(form.get("content_id")||"");
+ const {data:revision,error}=await s
+  .from("content_revisions")
+  .select("*")
+  .eq("id",revisionId)
+  .eq("content_id",contentId)
+  .maybeSingle();
 
+ if(error||!revision)redirect("/admin/"+contentId+"/revisions?error=missing");
+ if(revision.is_restorable!==true)redirect("/admin/"+contentId+"/revisions?error=legacy");
+ // The legacy restore path deleted and recreated sections, lost media/taxonomy/relations,
+ // and did not run atomically. Keep every restore blocked until the transactional RPC exists.
+ redirect("/admin/"+contentId+"/revisions?error=restore-not-ready");
+}
 export async function attachMedia(form:FormData){
  const s=await requireAdmin();const contentId=String(form.get("content_id")||"");const mediaId=String(form.get("media_id")||"");const usage=String(form.get("usage_type")||"BODY");
  const {error}=await s.from("content_media").upsert({content_id:contentId,media_id:mediaId,usage_type:usage},{onConflict:"content_id,media_id,usage_type"});
