@@ -1,7 +1,7 @@
 # Implementation status — Portfolio CMS
 
 **Reference documents:** content-modeling-v1.2-fa.md and prd-v1.2-fa-single-language.md (Project source files, 2026-12-09).
-**Implementation branch:** feat/streamlined-content-creation
+**Implementation branch:** feat/migration-reconciliation-tool
 **Database:** Supabase project portfolio
 **Hosting:** Vercel project portfolio-cms
 
@@ -308,3 +308,40 @@ Do not merge to main or call this production-ready until:
 
 ## Change safety
 All document changes are on the development branch. No merge, Production migration, Production data change or deployment was performed. RAG indexing behavior was not changed; therefore no RAG re-indexing was performed or claimed.
+
+
+---
+
+## CTO re-verification — 2026-12-17
+
+### Repository state
+- Active development branch: `feat/migration-reconciliation-tool`.
+- Branch comparison against `feat/streamlined-content-creation`: 15 commits ahead, 0 behind at verification time.
+- The branch contains the migration reconciliation utility/report and synchronized PRD, Content Modeling and hardening plan. No merge to `main` was performed.
+
+### Migration recovery findings
+- Live Supabase migration history: 10 entries. Tracked SQL files on the active development branch: 3.
+- Exact version matches: 0; same-name candidates with different timestamps: 3; history entries without same-name candidates: 7.
+- The accessible historical branches `feat/custom-cms-mvp`, `feat/separate-case-study-article-workflows`, and `feat/streamlined-content-creation` were checked; they do not contain the missing seven migration files. Repository commit search for the missing migration identifiers returned no matches.
+- No SQL equivalence has been inferred. The missing historical SQL must not be reconstructed by guessing or re-executed against the live database.
+- Detailed evidence remains in `docs/migration-reconciliation-report-2026-12-17.md`.
+
+### Code findings re-verified against the active branch
+- `app/admin/actions.ts`: `saveContent` hardcodes `publication_status = PUBLISHED`, updates publication timestamps and redirects to the public content URL.
+- `app/admin/[id]/page.tsx`: the editor form sends a hidden `PUBLISHED` status and labels the primary action as save-and-publish.
+- `recordRevision` does not validate its read/insert results; save operations can continue without a verified revision.
+- `restoreRevision` performs separate content update, section deletion, section insertion and block insertion requests; it is not atomic, recreates child IDs and omits media/taxonomy/relation associations.
+- `app/page.tsx` and `app/content/[slug]/page.tsx` read public content from the mutable working tables. A safe Draft workflow cannot be enabled by merely changing Save to DRAFT before the public reader is switched to an immutable Published Snapshot.
+- These are verified source-code findings, not claims that the defects have been fixed.
+
+### Isolated database strategy
+- Supabase organization plan was read as `free`; there are currently no Supabase development branches.
+- Supabase documentation states that managed Branching requires the Pro plan. The current branch quote is USD 0.01344/hour; no branch was created and no charge incurred.
+- The current project has no separate Development database. The Preview Storage bucket is not database isolation.
+- The user environment was previously reported without Docker Desktop/local Supabase. The next implementation task is to prepare an ephemeral Supabase test stack in GitHub Actions (using the runner's Docker environment), after the migration bootstrap/reconciliation strategy is settled. This must be validated before it is treated as a working test environment.
+- No test fixture has been inserted. The reserved fixture ID remains `00000000-0000-4000-8000-00000000c001`, with marker `CMS_HARDENING_TEST_2026_12_17`.
+
+### Change log and safety
+- Commit `d07a82505d0f7ec95c19aab7b994c152d26ea403` updates only `docs/CMS-Audit-Optimization-Plan.md` to mark A-01, A-02, A-03 and A-09 as re-verified from current evidence.
+- No application code, database schema, data rows, Storage objects, policies, Auth settings or deployments were changed during this re-verification.
+- Production remains untouched. RAG retrieval/indexing behavior did not change; no RAG re-indexing was performed.
