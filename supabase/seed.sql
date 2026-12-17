@@ -143,3 +143,35 @@ from public.taxonomies t
 order by t.taxonomy_type, t.name
 limit 1
 on conflict (content_id, taxonomy_id) do nothing;
+
+insert into public.content_revisions (
+  id,
+  content_id,
+  revision_number,
+  revision_type,
+  snapshot,
+  change_summary,
+  is_restorable
+)
+values (
+  '00000000-0000-4000-8000-00000000c006'::uuid,
+  '00000000-0000-4000-8000-00000000c001'::uuid,
+  1,
+  'MANUAL_SAVE',
+  jsonb_build_object(
+    'content', jsonb_build_object(
+      'id', '00000000-0000-4000-8000-00000000c001',
+      'title', 'CMS hardening test'
+    ),
+    'sections', '[]'::jsonb
+  ),
+  'Legacy incomplete revision fixture',
+  false
+)
+on conflict (id) do update set
+  content_id = excluded.content_id,
+  revision_number = excluded.revision_number,
+  revision_type = excluded.revision_type,
+  snapshot = excluded.snapshot,
+  change_summary = excluded.change_summary,
+  is_restorable = false;
