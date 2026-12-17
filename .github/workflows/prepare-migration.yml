@@ -11,7 +11,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: cms-supabase-local-db-${{ github.ref }}
+  group: cms-supabase-prepare-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
