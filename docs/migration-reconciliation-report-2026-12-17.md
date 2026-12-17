@@ -12,7 +12,7 @@
 - The three previously tracked SQL files were compared against their corresponding stored statements. Two matched exactly; the third matched exactly after removing its explanatory SQL comments.
 - Ten correctly versioned migration files were restored to the repository using the exact SQL stored in the database. The three legacy 12-digit filenames were removed after their content was mapped to the original 14-digit database versions.
 - Every restored file was compared with its stored database statement. Two files are byte-for-byte identical; the other eight differ only by one final newline. All 10 SQL bodies otherwise match exactly.
-- No SQL was executed or replayed. No database schema, data, migration history, Storage object, policy, Auth setting or deployment was changed.
+- No SQL was executed or replayed against the live Supabase project. All 10 SQL files were executed only against a fresh ephemeral local Supabase database in GitHub Actions; its test fixture and database were discarded with the runner. No live database schema, data, migration history, Storage object, policy, Auth setting or deployment was changed.
 
 ## Reconciled result
 
@@ -63,11 +63,12 @@ The other reviewed objects include the two Storage buckets, section-media table 
 3. Build and validate a clean database in an isolated ephemeral Supabase stack in GitHub Actions. Never point `db reset` at the shared Production project.
 4. Add future changes only as additive forward migrations after the clean bootstrap succeeds.
 5. Existing Production migration history is now aligned by version, but no Production migration was applied during this reconciliation.
-6. Before the first new remote migration, verify the local/remote migration list and review the proposed SQL. Production execution remains a separately approved operation.
+6. A clean bootstrap passed in GitHub Actions Run #8: all 10 migrations applied from an empty local database, the deterministic seed executed, 20 pgTAP assertions passed, public-schema lint reported no errors, and the local stack was stopped.
+7. Before the first new remote migration, review the SQL and verify local/remote migration lists. Production execution remains a separately approved operation.
 
 ## Verification boundary
 
-The exact database-history-to-repository comparison was performed read-only and all 10 SQL bodies matched. The committed Node CLI and its automated test suite have not yet been executed on a checked-out repository in this session. That is a remaining CI verification task, not a reason to doubt the direct 10/10 source comparison.
+The exact database-history-to-repository comparison was performed read-only and all 10 SQL bodies matched. A clean database bootstrap, seed, 20 pgTAP assertions and schema lint passed in Run #8. The committed Node CLI and its automated test suite are now included in the workflow; their first execution is pending in Run #12.
 
 ## Decision boundary
 
@@ -75,6 +76,7 @@ The exact database-history-to-repository comparison was performed read-only and 
 - Recovery of missing historical SQL: complete.
 - Version alignment in the development branch: complete.
 - Duplicate-index cleanup: not performed; pending usage and ownership review.
-- Clean database bootstrap in isolated CI: not yet executed.
+- Clean database bootstrap in isolated CI: passed Run #8.
+- Migration reconciler CLI/unit tests: included in CI; first run pending.
 - New incremental migrations: not yet created or applied.
 - Production: unchanged.
