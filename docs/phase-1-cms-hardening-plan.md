@@ -113,9 +113,9 @@ Environment decision:
 
 Implementation status:
 - The local Supabase config, deterministic `seed.sql`, pgTAP baseline tests and `.github/workflows/database-ci.yml` are now committed on the development branch.
-- GitHub Actions Run #8 completed successfully. The ephemeral Supabase stack started, all 10 migrations replayed from an empty local database, the deterministic seed executed, all 20 pgTAP assertions passed, `supabase db lint --level error --schema public` reported no schema errors, and the stack stopped successfully.
-- The deterministic fixture was created and tested only in the ephemeral local CI database, then discarded with the runner. It was never inserted into the shared Supabase database or any remote environment.
-- Local Docker/Podman is still unavailable in the execution container; GitHub Actions is the verified database test environment.
+- GitHub Actions Run #25 completed successfully. The ephemeral Supabase stack started, all 11 development-branch migrations replayed from an empty local database, the deterministic seed executed, all 43 pgTAP assertions passed, 5 migration-reconciler tests passed, the CLI help check passed, `supabase db lint --level error --schema public` reported no schema errors, and the stack stopped successfully.
+- The deterministic fixture (content `...c001`, section `...c002`, section-media `...c004`, block `...c005`) was created and tested only in the ephemeral local CI database, then discarded with the runner. It was never inserted into the shared Supabase database or any remote environment.
+- Local Docker/Podman is still unavailable in the execution container; GitHub Actions is the verified database test environment. The first incremental migration is committed on the development branch but not applied to the shared Supabase project.
 
 Therefore:
 - Do not insert test content into the shared database.

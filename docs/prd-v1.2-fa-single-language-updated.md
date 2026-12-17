@@ -848,6 +848,7 @@ Every control that allows multiple selections must use a reusable chip-based mul
 - The published snapshot must include all data needed to render the page consistently, including section/block order and media associations.
 - Existing published content must be backfilled into the new publication read model additively; no existing content row or ID may be replaced.
 - Legacy backfilled snapshots may have a null `revision_id` when no exact historical publish revision can be proven; every new manual or scheduled Publish must reference the PUBLISH revision created in the same transaction.
+- Snapshot relation entries store only `target_content_id`; the public UI resolves related content through active published snapshots and must not expose titles/slugs from unpublished working rows.
 - Snapshot relations store target content IDs only. Public related-content details must be resolved from active `content_publications` rows; do not copy target titles/slugs from mutable working tables into another content's public snapshot.
 - If public RAG/retrieval is implemented, it must index the published snapshot only. Draft edits must not refresh the public retrieval index; successful manual/scheduled publication and unpublish/archive/soft-delete events must update or remove the corresponding public entry.
 

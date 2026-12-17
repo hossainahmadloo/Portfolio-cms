@@ -978,6 +978,7 @@ Snapshot contract:
 - Include a `schema_version` so future snapshot formats can be migrated deliberately.
 - Include a flattened `media_objects` array with `bucket_id` and `storage_path` for every file referenced by content-level media, section media or media blocks. Include asset metadata, but never store expiring signed URLs; the server resolves URLs at read time.
 - Public Storage read policies must authorize objects through active `content_publications` snapshots after cutover, not through mutable working associations.
+- Store relation targets as `target_content_id` only. Public readers resolve the target through an active `content_publications` row; do not copy target titles or slugs from mutable working tables into another content's snapshot.
 - A media asset or Storage object referenced by any `is_public = true` snapshot must not be soft-deleted or physically removed. Media replacement is two-phase: publish a snapshot that no longer references the old object, then allow cleanup only after no public snapshot references it.
 - A legacy backfill may have a null `revision_id` when the historical revision corresponding to the current public state cannot be proven. Every new manual or scheduled Publish must set `revision_id` to the newly created PUBLISH revision.
 

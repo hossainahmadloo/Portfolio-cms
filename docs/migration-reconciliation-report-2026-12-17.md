@@ -60,17 +60,17 @@ The other reviewed objects include the two Storage buckets, section-media table 
 
 ## Reproducible database strategy
 
-1. Keep these 10 historical files immutable as the recovered baseline history. Do not edit or reorder them.
-2. Use the Supabase CLI to create every new migration with `supabase migration new <name>`; new filenames must use the CLI-generated 14-digit timestamp.
+1. Keep these 10 historical files immutable as the recovered Production baseline. Do not edit or reorder them.
+2. Use the CLI-backed `.github/workflows/prepare-migration.yml` workflow to create each new migration with `supabase migration new <name>`; new filenames must use the CLI-generated 14-digit timestamp. The first development-only migration is `20261217094635_add_content_publications.sql`.
 3. Build and validate a clean database in an isolated ephemeral Supabase stack in GitHub Actions. Never point `db reset` at the shared Production project.
 4. Add future changes only as additive forward migrations after the clean bootstrap succeeds.
 5. Existing Production migration history is now aligned by version, but no Production migration was applied during this reconciliation.
 6. A clean bootstrap passed in GitHub Actions Run #25: all 11 migrations applied from an empty local database, the deterministic seed executed, 43 pgTAP assertions and 5 migration-reconciler unit tests passed, the CLI help check passed, public-schema lint reported no errors, and the local stack was stopped.
-7. Before the first new remote migration, review the SQL and verify local/remote migration lists. Production execution remains a separately approved operation.
+7. Before any new remote migration, review the SQL and verify local/remote migration lists. The current development-only migration has passed local CI but is not applied remotely. Production execution remains a separately approved operation.
 
 ## Verification boundary
 
-The exact Production-history-to-repository comparison was performed read-only and all 10 historical SQL bodies matched. The development branch now contains one additional, forward-only migration that is expected not to appear in Production history until separately approved and applied. A clean database bootstrap, seed, 20 pgTAP assertions and schema lint passed in Runs #8 and #14. The committed Node CLI help check and all six automated unit tests passed in Run #14. The strict CLI comparison against a saved 10-row JSON export was not separately run; the 10/10 source comparison was performed directly against the live read-only history result and repository files.
+The exact Production-history-to-repository comparison was performed read-only and all 10 historical SQL bodies matched. The development branch now contains one additional, forward-only migration that is expected not to appear in Production history until separately approved and applied. GitHub Actions Run #25 applied all 11 development-branch migrations to a fresh ephemeral database, passed 43 pgTAP assertions and all five migration-reconciler unit tests, passed the CLI help check, and reported no public-schema lint errors. The strict CLI comparison against a saved 10-row JSON export was not separately run; the 10/10 historical source comparison was performed directly against the live read-only history result and repository files.
 
 ## Decision boundary
 
