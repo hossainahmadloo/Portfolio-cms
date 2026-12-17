@@ -1,6 +1,6 @@
-create extension if not exists pgtap with schema extensions;
-
 begin;
+
+create extension if not exists pgtap with schema extensions;
 select plan(20);
 
 select ok(to_regclass('public.contents') is not null, 'contents table exists');
