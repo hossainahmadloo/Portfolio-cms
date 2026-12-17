@@ -435,3 +435,30 @@ All document changes are on the development branch. No merge, Production migrati
 ### Commit
 - `5cdbd62`: added the isolated database config, deterministic seed, pgTAP baseline tests and GitHub Actions workflow.
 - No Supabase cloud project, migration history, schema, data, Storage object, policy, Auth setting or deployment was changed.
+
+
+## Full migration CI verification — 2026-12-17
+
+### Latest run
+- GitHub Actions Run #14: [successful](https://github.com/hossainahmadloo/Portfolio-cms/actions/runs/50022209629).
+- Checkout action is pinned to v7.0.1; the earlier Node 20 deprecation warning is eliminated.
+- Migration reconciler unit tests: 6/6 passed.
+- Reconciler CLI `--help`: passed.
+- Remote-link guard: passed.
+- Supabase local stack start: passed.
+- Empty local database reset: passed; all 10 versioned migrations applied successfully.
+- Deterministic seed: passed.
+- pgTAP baseline assertions: 20/20 passed.
+- Public schema lint: no errors.
+- Local Supabase stack shutdown and runner cleanup: passed.
+
+### Self-review correction
+- The first CI attempt after adding the Node test suite failed because the CLI entrypoint ran during module import.
+- The issue was identified from the failing CI log and fixed in `scripts/reconcile-migrations.mjs` by guarding `main()` with a direct-execution check using `import.meta.url`.
+- The next full run passed all six unit tests and the complete database workflow. This is now covered by CI, so the import side-effect should not regress unnoticed.
+
+### Current test boundary
+- All migration and database tests run only in the ephemeral GitHub-hosted local Supabase stack.
+- The deterministic fixture ID `00000000-0000-4000-8000-00000000c001` and marker `CMS_HARDENING_TEST_2026_12_17` were inserted and verified only in that ephemeral database. The runner and database were discarded after the run.
+- Production still has 15 active content rows, 1 soft-deleted row and 43 revisions; the reserved fixture ID is absent. Its 10 migration history rows remain unchanged.
+- No Production schema, data, Storage, RLS, Auth or deployment change was made.
