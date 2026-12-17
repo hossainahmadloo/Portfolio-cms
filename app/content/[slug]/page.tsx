@@ -2,12 +2,30 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { getContentMedia } from "@/lib/content-media";
+import { getPublishedSnapshotBySlug } from "@/lib/content-publications";
 import ContentRenderer from "@/components/content-renderer";
 
 export const revalidate = 60;
 
 export default async function PublicContent({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
+
+  if (process.env.CMS_PUBLISHED_SNAPSHOT_READS === "true") {
+    const publication = await getPublishedSnapshotBySlug(slug);
+    if (!publication) notFound();
+
+    return (
+      <main className="public">
+        <Link href="/" className="muted">← بازگشت</Link>
+        <ContentRenderer
+          content={publication.snapshot.content}
+          sections={publication.snapshot.sections}
+          media={publication.media}
+        />
+      </main>
+    );
+  }
+
   const supabase = await createClient();
   const { data: content } = await supabase
     .from("contents")
