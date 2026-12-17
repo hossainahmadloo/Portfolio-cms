@@ -983,6 +983,8 @@ The existing content tables remain the CMS working model. They are not replaced.
 5. Publish is a separate, explicit action. It creates a complete revision and atomically replaces the public snapshot.
 6. Archive/unpublish/soft-delete must make the publication non-public without deleting its historical snapshot.
 7. Public read policies for mutable working tables must only be removed after every public route has moved to the published read model and has passed access tests.
+8. Scheduled publication must use the same atomic publication operation as manual Publish. When a scheduled item becomes due, the operation must create a complete PUBLISH revision and replace the public snapshot in the same transaction. A failed operation must not leave the item marked Published without a corresponding snapshot; retries must be idempotent and must not create duplicate publication revisions.
+9. If a public RAG/retrieval index is implemented, its source of truth is the published snapshot. Draft edits must not update the public index; successful manual or scheduled publication updates the eligible revision, while unpublish, archive and soft-delete remove or invalidate the corresponding public retrieval entry. Private/admin retrieval, if ever introduced, must be separately authorized.
 
 ## 16.2 Revision contract
 
@@ -1042,7 +1044,7 @@ The editor is a set of type-aware authoring workflows over the existing content 
 - New schema work must be additive and forward-only. No reset, replay, destructive cleanup or reconstruction of missing historical SQL is allowed.
 - Draft migrations must be committed to the development branch for review and must not be applied to the shared live database without separate approval.
 - The Preview environment currently shares the Supabase database with Production; a separate Storage bucket does not isolate database rows. Therefore test records must not be inserted into the shared database.
-- Once an isolated Supabase development branch/database is available, use the deterministic test content ID `00000000-0000-4000-8000-00000000c001` and marker `CMS_HARDENING_TEST_2026_12_17`. All related test rows must carry or reference this marker and be removable without touching real content.
+- Once an isolated test database is available (prefer the ephemeral CI Supabase stack; a managed Supabase branch requires separate cost approval), use the deterministic test content ID `00000000-0000-4000-8000-00000000c001` and marker `CMS_HARDENING_TEST_2026_12_17`. All related test rows must carry or reference this marker and be removable without touching real content.
 
 ## 16.5 Explicit non-goals
 
