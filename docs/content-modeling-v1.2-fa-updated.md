@@ -1040,7 +1040,7 @@ The editor is a set of type-aware authoring workflows over the existing content 
 
 ## 16.4 Migration and test-data safety
 
-- Migration history reconciliation is a prerequisite for schema changes. The live database has 10 applied migration records while the repository currently tracks 3 SQL migration files; do not create a new production migration chain on top of this unresolved state.
+- Migration history reconciliation is complete for the current 10 applied versions: the original SQL was recovered from `supabase_migrations.schema_migrations.statements`, restored to the repository with matching 14-digit versions, and compared against the stored statements. No historical SQL was guessed or re-executed. A clean bootstrap in the isolated CI database is still required before adding new incremental migrations.
 - New schema work must be additive and forward-only. No reset, replay, destructive cleanup or reconstruction of missing historical SQL is allowed.
 - Draft migrations must be committed to the development branch for review and must not be applied to the shared live database without separate approval.
 - The Preview environment currently shares the Supabase database with Production; a separate Storage bucket does not isolate database rows. Therefore test records must not be inserted into the shared database.
