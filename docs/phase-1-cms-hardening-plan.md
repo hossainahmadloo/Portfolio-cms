@@ -64,9 +64,9 @@ These are review items, not automatic deletion instructions. Do not remove polic
 3. Keep the recovered historical files immutable and use the 14-digit versions recorded by Supabase. **Done.**
 4. Validate a clean bootstrap in an ephemeral Supabase stack inside GitHub Actions. **Done: Run #30 passed with 12 migrations and 65 pgTAP assertions.**
 5. Do not reset the live database, replay applied migrations, mutate migration history or synthesize historical SQL.
-6. After clean bootstrap passes, create only additive forward-only migration files using `supabase migration new <name>`. **Done:** `.github/workflows/prepare-migration.yml` now generates the timestamped file from one reviewed pending SQL file and commits it only after isolated tests pass. The first generated migration is `20261217094635_add_content_publications.sql`.
+6. After clean bootstrap passes, create only additive forward-only migration files using `supabase migration new <name>`. **Done:** `.github/workflows/prepare-migration.yml` generates timestamped files from one reviewed pending SQL file and commits only after isolated tests pass. The first two generated migrations are `20261217094635_add_content_publications.sql` and `20261217095629_add_revision_snapshot_v1.sql`.
 
-**Exit criteria:** historical inventory and SQL source are reconciled; clean bootstrap and schema assertions pass in isolated CI; forward-only migration workflow is documented and exercised. **All Phase 1A exit criteria are met.** The development branch now has one additive migration beyond the 10-file Production baseline; it is CI-tested but not applied remotely.
+**Exit criteria:** historical inventory and SQL source are reconciled; clean bootstrap and schema assertions pass in isolated CI; forward-only migration workflow is documented and exercised. **All Phase 1A exit criteria are met.** The development branch now has two additive migrations beyond the 10-file Production baseline; both are CI-tested but not applied remotely.
 
 ### Phase 1B — Revision and publication safety
 1. Add a published snapshot read model while retaining existing working tables. **Prepared and CI-tested:** migration `20261217094635_add_content_publications.sql` creates `content_publications` and the public snapshot builder. Not applied to the shared database.
@@ -117,7 +117,7 @@ Environment decision:
 Implementation status:
 - The local Supabase config, deterministic `seed.sql`, pgTAP baseline tests and `.github/workflows/database-ci.yml` are now committed on the development branch.
 - GitHub Actions Run #30 completed successfully. The ephemeral Supabase stack started, all 12 development-branch migrations replayed from an empty local database, the deterministic seed executed, all 65 pgTAP assertions passed, 5 migration-reconciler tests passed, the CLI help check passed, `supabase db lint --level error --schema public` reported no schema errors, and the stack stopped successfully.
-- The deterministic fixture (content `...c001`, section `...c002`, section-media `...c004`, block `...c005`) was created and tested only in the ephemeral local CI database, then discarded with the runner. It was never inserted into the shared Supabase database or any remote environment.
+- The deterministic fixture (content `...c001`, section `...c002`, section-media `...c004`, block `...c005`, legacy revision `...c006`, complete revision `...c007`) was created and tested only in the ephemeral local CI database, then discarded with the runner. Invalid revision ID `...c008` was rejected and not persisted. No fixture was inserted into the shared Supabase database or any remote environment.
 - Local Docker/Podman is still unavailable in the execution container; GitHub Actions is the verified database test environment. The first incremental migration is committed on the development branch but not applied to the shared Supabase project.
 
 Therefore:
