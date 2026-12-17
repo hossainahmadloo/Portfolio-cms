@@ -37,3 +37,13 @@ test("manual Publish delegates lifecycle, revision and snapshot changes to one R
   assert.doesNotMatch(publish, /\.from\("contents"\)\.update\(/);
   assert.doesNotMatch(publish, /recordRevision\(/);
 });
+
+test("editor UI separates Save from explicit Publish", async () => {
+  const page = await readFile(new URL("../app/admin/[id]/page.tsx", import.meta.url), "utf8");
+  assert.match(page, /action={saveContent}/);
+  assert.match(page, /action={publishContentNow}/);
+  assert.match(page, /ذخیره تغییرات/);
+  assert.match(page, /انتشار در سایت/);
+  assert.doesNotMatch(page, /ذخیره و انتشار محتوا/);
+  assert.doesNotMatch(page, /name="publication_status" value="PUBLISHED"/);
+});
