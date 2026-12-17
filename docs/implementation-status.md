@@ -442,7 +442,7 @@ All document changes are on the development branch. No merge, Production migrati
 ### Latest run
 - GitHub Actions Run #14: [successful](https://github.com/hossainahmadloo/Portfolio-cms/actions/runs/50022209629).
 - Checkout action is pinned to v7.0.1; the earlier Node 20 deprecation warning is eliminated.
-- Migration reconciler unit tests: 6/6 passed.
+- Migration reconciler unit tests: 5/5 passed.
 - Reconciler CLI `--help`: passed.
 - Remote-link guard: passed.
 - Supabase local stack start: passed.
@@ -455,7 +455,7 @@ All document changes are on the development branch. No merge, Production migrati
 ### Self-review correction
 - The first CI attempt after adding the Node test suite failed because the CLI entrypoint ran during module import.
 - The issue was identified from the failing CI log and fixed in `scripts/reconcile-migrations.mjs` by guarding `main()` with a direct-execution check using `import.meta.url`.
-- The next full run passed all six unit tests and the complete database workflow. This is now covered by CI, so the import side-effect should not regress unnoticed.
+- The next full run passed all five unit tests and the complete database workflow. This is now covered by CI, so the import side-effect should not regress unnoticed.
 
 ### Current test boundary
 - All migration and database tests run only in the ephemeral GitHub-hosted local Supabase stack.
