@@ -98,9 +98,16 @@ These are review items, not automatic deletion instructions. Do not remove polic
 
 The current Vercel Preview deployment does not imply a separate Supabase database. Preview and Production currently share the same Supabase project/database; only the Preview Storage bucket is separate.
 
+Environment decision:
+- The Supabase organization is currently on the Free plan. Managed Supabase Branching requires Pro; the current branch quote is USD 0.01344/hour. No branch has been created.
+- The user's local environment was previously reported without Docker Desktop/local Supabase.
+- Preferred test isolation: an ephemeral local Supabase stack started inside a GitHub Actions runner (Docker is available on the hosted runner). Each run starts from an empty database, applies the repository migrations and deterministic seed, runs tests, and is discarded with the runner. This is not a persistent interactive database; local Docker or an explicitly approved paid remote environment would be needed for that.
+- The workflow must not link to the Production project, use Production credentials, or run `db reset --linked`.
+- GitHub Actions usage must remain within the account's included quota; any paid usage requires prior approval.
+
 Therefore:
 - Do not insert test content into the shared database.
-- First provision/use an isolated Supabase development branch or local database.
+- First make the repository bootstrap reproducible, then validate it in the ephemeral isolated runner.
 - Use test content ID `00000000-0000-4000-8000-00000000c001`.
 - Add marker `CMS_HARDENING_TEST_2026_12_17` to the test content and related test fixtures.
 - Test data creation must be deterministic and reversible.
