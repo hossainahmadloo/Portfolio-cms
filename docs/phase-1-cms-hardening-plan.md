@@ -46,6 +46,7 @@ Improve the existing CMS without replacing it. The work is split into database/m
 | H-10 | No automated test suite/CI workflow found | High | Package scripts expose build/lint/typecheck and migration-reconcile tests only; no CMS behavior tests are tracked. |
 | H-11 | Scheduled publishing bypasses revision and snapshot workflow | High | Active `pg_cron` job `portfolio-cms-publish-due` directly updates `contents` to `PUBLISHED`; it does not create a complete revision or update the planned `content_publications` snapshot. |
 | H-12 | Two duplicate indexes exist outside the recovered migration history | Medium | The baseline creates one `key text_pattern_ops` index on `kv_store_9cc30208`; live schema has three identical indexes. Table is empty and no repo reference was found, but platform ownership is unconfirmed. |
+| H-13 | Media deletion must respect immutable public snapshot references | High | `removeMedia` checks mutable links only and removes the Storage object before soft-deleting metadata. After snapshot cutover, a file can remain referenced by a public snapshot after the working-copy link is removed. |
 
 ### Advisor findings
 - One duplicate-index group on `public.kv_store_9cc30208` (three identical key indexes).
