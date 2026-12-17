@@ -57,15 +57,15 @@ These are review items, not automatic deletion instructions. Do not remove polic
 
 ## 3. Recommended implementation sequence
 
-### Phase 1A — Migration source reconciliation (source recovery complete; clean bootstrap blocking)
+### Phase 1A — Migration source reconciliation and clean bootstrap (COMPLETE)
 1. Recover original SQL from the authoritative `supabase_migrations.schema_migrations.statements` ledger. **Done: all 10 statements recovered.**
 2. Compare every stored statement with its versioned repository file. **Done: 10/10 SQL bodies match.**
 3. Keep the recovered historical files immutable and use the 14-digit versions recorded by Supabase. **Done.**
-4. Validate a clean bootstrap in an ephemeral Supabase stack inside GitHub Actions. **Pending.**
+4. Validate a clean bootstrap in an ephemeral Supabase stack inside GitHub Actions. **Done: Run #8 passed.**
 5. Do not reset the live database, replay applied migrations, mutate migration history or synthesize historical SQL.
 6. After clean bootstrap passes, create only additive forward-only migration files using `supabase migration new <name>`.
 
-**Exit criteria:** historical inventory and SQL source are reconciled (done); clean bootstrap and schema assertions pass in isolated CI (pending); forward-only migration workflow is documented and repeatable.
+**Exit criteria:** historical inventory and SQL source are reconciled; clean bootstrap and schema assertions pass in isolated CI; forward-only migration workflow is documented. **All Phase 1A exit criteria are met.**
 
 ### Phase 1B — Revision and publication safety
 1. Add a published snapshot read model while retaining existing working tables.
@@ -112,9 +112,9 @@ Environment decision:
 
 Implementation status:
 - The local Supabase config, deterministic `seed.sql`, pgTAP baseline tests and `.github/workflows/database-ci.yml` are now committed on the development branch.
-- The workflow has not produced a run yet; GitHub currently reports zero workflow runs. Clean bootstrap and tests are therefore still unverified.
-- The deterministic fixture is defined only in the local/CI seed. It has not been inserted into the shared Supabase database or any remote environment.
-- The current execution container has no Docker/Podman runtime, and the CLI install attempt timed out; local execution was not possible.
+- GitHub Actions Run #8 completed successfully. The ephemeral Supabase stack started, all 10 migrations replayed from an empty local database, the deterministic seed executed, all 20 pgTAP assertions passed, `supabase db lint --level error --schema public` reported no schema errors, and the stack stopped successfully.
+- The deterministic fixture was created and tested only in the ephemeral local CI database, then discarded with the runner. It was never inserted into the shared Supabase database or any remote environment.
+- Local Docker/Podman is still unavailable in the execution container; GitHub Actions is the verified database test environment.
 
 Therefore:
 - Do not insert test content into the shared database.
@@ -143,7 +143,7 @@ Therefore:
 
 ## 7. Blockers before schema implementation
 
-1. Historical migration source/version drift is resolved in GitHub; clean bootstrap in isolated CI remains unverified.
+1. Historical migration source/version drift is resolved, and clean bootstrap is verified in isolated CI. Remaining open items: duplicate-index ownership review (H-12), then implementation of Revision/Publish/Snapshot.
 2. Preview and Production share the database; an isolated database is required for test fixtures and migration validation.
 3. Public route inventory and Storage policy migration must be completed before changing public RLS access.
 4. Current legacy revisions are incomplete and must not be treated as fully restorable.
