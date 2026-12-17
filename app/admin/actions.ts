@@ -183,7 +183,7 @@ export async function publishContentNow(form:FormData){
  const s=await requireAdmin();
  const id=String(form.get("id")||"");
  const {data:content,error:lookupError}=await s.from("contents")
-  .select("id,slug,title,publication_status")
+  .select("id,slug,title,publication_status,content_type")
   .eq("id",id)
   .is("deleted_at",null)
   .maybeSingle();
@@ -202,8 +202,8 @@ export async function publishContentNow(form:FormData){
  revalidatePath("/");
  revalidatePath("/content/"+content.slug);
  revalidatePath("/admin");
- const editorPath=content.publication_status==="ARTICLE"?"/admin/articles/"+id:
-  content.publication_status==="CASE_STUDY"?"/admin/case-studies/"+id:"/admin/"+id;
+ const editorPath=content.content_type==="ARTICLE"?"/admin/articles/"+id:
+  content.content_type==="CASE_STUDY"?"/admin/case-studies/"+id:"/admin/"+id;
  revalidatePath(editorPath);
  redirect("/content/"+content.slug+"?published=1");
 }
