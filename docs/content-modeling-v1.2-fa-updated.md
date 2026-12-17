@@ -957,13 +957,15 @@ The current application edits the same `contents` and `content_sections` records
 
 To prevent this without replacing the CMS tables, introduce an additive published read model:
 
-### `content_publications` — immutable public snapshot pointer
+### `content_publications` — current pointer to an immutable public snapshot
+
+Each published snapshot value is immutable after publication. A later Publish atomically replaces the row's snapshot with a new complete version; the historical revision remains in `content_revisions`.
 
 | Field | Type | Purpose |
 |---|---|---|
 | `id` | UUID | Publication record ID |
 | `content_id` | UUID / FK, unique | Content represented by the publication |
-| `revision_id` | UUID / FK | Revision that was explicitly published |
+| `revision_id` | UUID / nullable FK | Revision explicitly published; nullable only for legacy backfill when no exact historical publish revision can be proven |
 | `snapshot` | JSONB | Complete immutable public snapshot |
 | `is_public` | Boolean | Whether this snapshot is currently publicly readable |
 | `published_at` | Timestamp | Explicit publication time |
@@ -971,6 +973,13 @@ To prevent this without replacing the CMS tables, introduce an additive publishe
 | `updated_at` | Timestamp | Last publication pointer update |
 
 The public website must read published content from this table, not from mutable working rows. The snapshot must contain all data required to render the public page: content metadata, ordered sections, ordered blocks, template version reference, media associations and the media metadata needed to resolve referenced files, taxonomy references and content relations that are part of the public experience.
+
+Snapshot contract:
+- Include a `schema_version` so future snapshot formats can be migrated deliberately.
+- Include a flattened `media_objects` array with `bucket_id` and `storage_path` for every file referenced by content-level media, section media or media blocks. Include asset metadata, but never store expiring signed URLs; the server resolves URLs at read time.
+- Public Storage read policies must authorize objects through active `content_publications` snapshots after cutover, not through mutable working associations.
+- A media asset or Storage object referenced by any `is_public = true` snapshot must not be soft-deleted or physically removed. Media replacement is two-phase: publish a snapshot that no longer references the old object, then allow cleanup only after no public snapshot references it.
+- A legacy backfill may have a null `revision_id` when the historical revision corresponding to the current public state cannot be proven. Every new manual or scheduled Publish must set `revision_id` to the newly created PUBLISH revision.
 
 The existing content tables remain the CMS working model. They are not replaced.
 
