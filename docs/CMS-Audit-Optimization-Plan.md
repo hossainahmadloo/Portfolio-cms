@@ -132,12 +132,12 @@ Build موفق، رفتار RLS، آپلود واقعی، restore، autosave ی�
 - **Acceptance:** در صورت تأیید نیاز، یک asset در دو context metadata متفاوت داشته باشد؛ داده فعلی حفظ شود؛ editor و renderer از metadata هم‌خوان استفاده کنند؛ PRD و Content Modeling پیش از migration sync شوند.
 
 ### A-09 — ناسازگاری احتمالی Migration history و فایل‌های migration مخزن
-- **Severity:** Critical | **Status:** OPEN | **Confidence:** Verified (read-only DB/repository comparison, 2026-12-17)
-- **Evidence:** تاریخچه زنده Supabase شامل ۱۰ رکورد migration است؛ شاخه توسعه مخزن فقط ۳ فایل SQL دارد. تطبیق دقیق version برابر صفر است؛ ۳ مورد صرفاً candidate هم‌نام با timestamp متفاوت‌اند و ۷ رکورد history فاقد candidate هم‌نام‌اند. هیچ معادل‌بودن SQL اثبات نشده است. گزارش جزئی: `docs/migration-reconciliation-report-2026-12-17.md`.
+- **Severity:** Critical | **Status:** RESOLVED — history/source alignment; clean bootstrap pending | **Confidence:** Verified (read-only DB history and repository comparison, 2026-12-17)
+- **Evidence:** هر ۱۰ رکورد history از ستون `statements` در `supabase_migrations.schema_migrations` بازیابی شد. اکنون ۱۰ فایل با version دقیق ۱۴ رقمی در مخزن وجود دارد و هر ۱۰ متن SQL با statement ثبت‌شده برابر است (اختلاف احتمالی فقط newline انتهایی فایل است). سه نام ۱۲ رقمی قدیمی با نسخه‌های اصلی جایگزین شدند. هیچ SQL روی دیتابیس اجرا یا replay نشده است. گزارش: `docs/migration-reconciliation-report-2026-12-17.md`.
 - **Files/tables:** `supabase/migrations/*`; `supabase_migrations.schema_migrations`; گزارش تطبیق Migration.
-- **Solution:** مقایسه کامل history، فایل‌های versioned و schema live؛ تولید drift report. فایل گمشده با حدس بازسازی یا دوباره اجرا نشود.
-- **Dependencies:** دسترسی read-only به DB و repo؛ توقف تغییر schema تا روشن شدن drift.
-- **Acceptance:** اختلاف‌ها و علتشان مستند شود؛ اجرای migration در محیط تازه schema مورد انتظار بسازد؛ migration قدیمی روی Production دوباره اجرا نشود؛ rollback یا forward-fix آینده مستند باشد.
+- **Solution:** تاریخچه بازیابی‌شده را immutable نگه داریم؛ Migration جدید فقط با Supabase CLI و timestamp استاندارد ۱۴ رقمی ساخته شود. Bootstrap تمیز باید در CI ایزوله اجرا و تأیید شود.
+- **Dependencies:** اجرای clean bootstrap در ephemeral Supabase CI؛ کنترل عدم اتصال workflow به Production.
+- **Acceptance:** ۱۰/۱۰ نسخه و SQL هم‌تراز شده‌اند؛ clean bootstrap و تست schema هنوز pending است؛ هیچ Migration قدیمی روی Production دوباره اجرا نشود.
 
 ### A-10 — ممیزی Policyهای RLS و جدول‌های بدون Policy
 - **Severity:** Critical | **Status:** OPEN | **Confidence:** Needs recheck
@@ -194,6 +194,14 @@ Build موفق، رفتار RLS، آپلود واقعی، restore، autosave ی�
 - **Solution:** job زمان‌بندی‌شده باید همان عملیات دیتابیسی اتمیک Publish را فراخوانی کند که انتشار دستی استفاده می‌کند. تغییر وضعیت، ایجاد Revision کامل و جایگزینی Snapshot باید در یک transaction انجام شوند؛ retry باید idempotent باشد.
 - **Dependencies:** A-01، A-02، A-03، A-09؛ قرارداد `content_publications)؛ تست محیط ایزوله.
 - **Acceptance:** محتوای due فقط پس از ایجاد Revision و Snapshot به Published تبدیل شود؛ شکست هر بخش کل عملیات را rollback کند؛ اجرای مجدد Revision تکراری نسازد؛ محتوای هنوز due نشده تغییر نکند؛ انتشار دستی و زمان‌بندی‌شده خروجی Snapshot یکسان تولید کنند.
+
+### A-17 — دو ایندکس تکراری خارج از Migration history
+- **Severity:** Medium | **Status:** OPEN | **Confidence:** Verified (read-only catalog inspection, 2026-12-17)
+- **Evidence:** Migration `20261014091136_create_kv_table_9cc30208` فقط یک ایندکس `key text_pattern_ops` می‌سازد. دیتابیس زنده سه ایندکس با همین تعریف دارد: `kv_store_9cc30208_key_idx`, `key_idx1`, `key_idx2`. بنابراین دو ایندکس اضافه در Migration history توضیح داده نمی‌شوند. جدول صفر ردیف دارد و در `pg_stat_user_indexes` برای هر سه ایندکس `idx_scan=0` گزارش شده؛ `stats_reset` مقدار ندارد، پس این عدد به‌تنهایی اثبات عدم استفاده نیست. جست‌وجوی مخزن نیز reference مستقیمی پیدا نکرد؛ مالکیت پلتفرمی هنوز روشن نیست.
+- **Files/tables:** `public.kv_store_9cc30208`; `pg_indexes`; `pg_stat_user_indexes`; `supabase_migrations.schema_migrations`.
+- **Solution:** ابتدا مالکیت و مصرف‌کننده احتمالی جدول را مشخص کنیم. فقط پس از اثبات redundant بودن، حذف دو index اضافه را در یک Migration افزایشی و قابل‌بازبینی آماده کنیم؛ هیچ indexی فعلاً حذف نشود.
+- **Dependencies:** تأیید مالکیت جدول؛ تست query و schema در محیط ایزوله؛ بررسی دسترسی و RLS.
+- **Acceptance:** یک index از نوع `text_pattern_ops` باقی بماند؛ PK حفظ شود؛ queryهای مرتبط و دسترسی جدول پس از cleanup تست شوند؛ Production بدون تأیید تغییر نکند.
 
 ## 5. ترتیب اجرای پیشنهادی
 
