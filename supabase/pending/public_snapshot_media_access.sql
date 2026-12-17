@@ -2,6 +2,7 @@
 -- Keep both buckets private by default; this policy does not make either bucket public.
 -- Legacy working-table policies remain until the public-route cutover is verified.
 -- The additive policy is safe to deploy before route activation.
+-- Migration CI must finish and commit this generated file before further branch writes.
 
 CREATE POLICY "public reads media referenced by active publication snapshots"
   ON storage.objects
