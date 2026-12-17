@@ -7,62 +7,74 @@
 
 ## Scope and safety
 
-- Migration history was retrieved using the read-only migration-list operation.
-- Repository inventory was limited to the three SQL files under `supabase/migrations/`.
-- No SQL was executed, parsed, replayed, or reconstructed.
-- No database schema, data, migration history, storage object, policy, or deployment was changed.
-- A matching migration name is only a candidate association. It does not establish that the SQL contents are equivalent to the applied database migration.
+- The database migration history was read from `supabase_migrations.schema_migrations`, including its `statements` array.
+- All 10 stored SQL statements were recovered from that authoritative database history using read-only queries.
+- The three previously tracked SQL files were compared against their corresponding stored statements. Two matched exactly; the third matched exactly after removing its explanatory SQL comments.
+- Ten correctly versioned migration files were restored to the repository using the exact SQL stored in the database. The three legacy 12-digit filenames were removed after their content was mapped to the original 14-digit database versions.
+- Every restored file was compared with its stored database statement. All 10 SQL bodies match exactly after trimming only the final newline.
+- No SQL was executed or replayed. No database schema, data, migration history, Storage object, policy, Auth setting or deployment was changed.
 
-## Summary
+## Reconciled result
 
 | Measure | Result |
 |---|---:|
 | Applied migration history rows | 10 |
-| SQL files in repository | 3 |
-| Exact version matches | 0 |
-| Applied versions without exact-version file | 10 |
-| Name-based candidate associations | 3 |
-| Applied entries with no name candidate | 7 |
-| Repository files whose version is absent from history | 3 |
+| SQL files in repository | 10 |
+| Exact version matches | 10 |
+| Applied versions without exact-version file | 0 |
+| Name-based candidate associations | 0 |
+| Repository files whose version is absent from history | 0 |
 | Duplicate history versions | 0 |
 | Duplicate repository file versions | 0 |
+| SQL statement bodies matching stored history | 10 / 10 |
 
-## Applied database history
+<badge>Reconciled</badge>
 
-| Applied version | Applied name | Reconciliation status | Candidate repository file |
+## Recovered migration inventory
+
+| Version | Name | Repository file | SQL comparison |
 |---|---|---|---|
-| `20261014091136` | `create_kv_table_9cc30208` | `APPLIED_WITHOUT_FILE` | — |
-| `20261214205311` | `initial_portfolio_cms` | `POSSIBLE_TIMESTAMP_MISMATCH` | `202612150001_initial_portfolio_cms.sql` |
-| `20261214205452` | `secure_media_storage` | `POSSIBLE_TIMESTAMP_MISMATCH` | `202612150002_secure_media_storage.sql` |
-| `20261215060528` | `repair_public_media_asset_rls` | `POSSIBLE_TIMESTAMP_MISMATCH` | `202612150003_repair_public_media_asset_rls.sql` |
-| `20261215075138` | `add_section_scoped_media` | `APPLIED_WITHOUT_FILE` | — |
-| `20261215075315` | `allow_section_video_embed_without_asset` | `APPLIED_WITHOUT_FILE` | — |
-| `20261215075523` | `public_section_media_access` | `APPLIED_WITHOUT_FILE` | — |
-| `20261216091920` | `create_portfolio_media_preview_bucket` | `APPLIED_WITHOUT_FILE` | — |
-| `20261216091936` | `allow_video_file_section_media` | `APPLIED_WITHOUT_FILE` | — |
-| `20261216092406` | `restore_existing_section_media_role_constraint` | `APPLIED_WITHOUT_FILE` | — |
+| `20261014091136` | `create_kv_table_9cc30208` | `20261014091136_create_kv_table_9cc30208.sql` | Exact |
+| `20261214205311` | `initial_portfolio_cms` | `20261214205311_initial_portfolio_cms.sql` | Exact |
+| `20261214205452` | `secure_media_storage` | `20261214205452_secure_media_storage.sql` | Exact |
+| `20261215060528` | `repair_public_media_asset_rls` | `20261215060528_repair_public_media_asset_rls.sql` | Exact |
+| `20261215075138` | `add_section_scoped_media` | `20261215075138_add_section_scoped_media.sql` | Exact |
+| `20261215075315` | `allow_section_video_embed_without_asset` | `20261215075315_allow_section_video_embed_without_asset.sql` | Exact |
+| `20261215075523` | `public_section_media_access` | `20261215075523_public_section_media_access.sql` | Exact |
+| `20261216091920` | `create_portfolio_media_preview_bucket` | `20261216091920_create_portfolio_media_preview_bucket.sql` | Exact |
+| `20261216091936` | `allow_video_file_section_media` | `20261216091936_allow_video_file_section_media.sql` | Exact |
+| `20261216092406` | `restore_existing_section_media_role_constraint` | `20261216092406_restore_existing_section_media_role_constraint.sql` | Exact |
 
-## Repository SQL files
+## Remaining schema drift outside migration history
 
-| Repository filename | Filename version | Status against applied history |
-|---|---|---|
-| `202612150001_initial_portfolio_cms.sql` | `202612150001` | `FILE_NOT_IN_HISTORY` |
-| `202612150002_secure_media_storage.sql` | `202612150002` | `FILE_NOT_IN_HISTORY` |
-| `202612150003_repair_public_media_asset_rls.sql` | `202612150003` | `FILE_NOT_IN_HISTORY` |
+The recovered migration chain is now complete and version-aligned. A separate live-schema inventory identified one confirmed unexplained index discrepancy:
 
-## Interpretation
+- The `20261014091136_create_kv_table_9cc30208` migration creates one `key text_pattern_ops` index on `public.kv_store_9cc30208`.
+- The live database currently contains three indexes with that same definition: `kv_store_9cc30208_key_idx`, `kv_store_9cc30208_key_idx1` and `kv_store_9cc30208_key_idx2`.
+- Therefore, two duplicate indexes are not explained by the recovered migration history.
+- The table currently has zero rows and RLS enabled without policies. No index has been dropped. Application/platform ownership and index usage must be checked before preparing a cleanup migration.
 
-1. The repository uses 12-digit migration filename prefixes, while the database history contains 14-digit versions. The reconciler now accepts both filename lengths but treats them as different identifiers; it does not truncate or infer equality.
-2. Three names match after normalization. They are reported only as `POSSIBLE_TIMESTAMP_MISMATCH`, not as exact matches.
-3. Seven applied history entries have no same-name candidate among the three tracked SQL files.
-4. The three repository files do not have exact version identifiers present in the database history.
+The other reviewed objects include the two Storage buckets, section-media table and policies, custom functions/triggers, and the final media-role constraint. The final role constraint excludes the temporary `VIDEO_FILE` value, matching the last two migration statements.
+
+## Reproducible database strategy
+
+1. Keep these 10 historical files immutable as the recovered baseline history. Do not edit or reorder them.
+2. Use the Supabase CLI to create every new migration with `supabase migration new <name>`; new filenames must use the CLI-generated 14-digit timestamp.
+3. Build and validate a clean database in an isolated ephemeral Supabase stack in GitHub Actions. Never point `db reset` at the shared Production project.
+4. Add future changes only as additive forward migrations after the clean bootstrap succeeds.
+5. Existing Production migration history is now aligned by version, but no Production migration was applied during this reconciliation.
+6. Before the first new remote migration, verify the local/remote migration list and review the proposed SQL. Production execution remains a separately approved operation.
+
+## Verification boundary
+
+The exact database-history-to-repository comparison was performed read-only and all 10 SQL bodies matched. The committed Node CLI and its automated test suite have not yet been executed on a checked-out repository in this session. That is a remaining CI verification task, not a reason to doubt the direct 10/10 source comparison.
 
 ## Decision boundary
 
-This report establishes a **migration history / repository filename mismatch**. It does not establish:
-- that any candidate SQL file is equivalent to the applied migration;
-- that a missing migration's SQL can be safely reconstructed;
-- that the current live schema is identical to any repository SQL file;
-- which forward-only repair or reconciliation strategy should be selected.
-
-No equivalence or remediation decision is made in this report. Those decisions remain blocked pending independent evidence and human review.
+- Migration history reconciliation: complete.
+- Recovery of missing historical SQL: complete.
+- Version alignment in the development branch: complete.
+- Duplicate-index cleanup: not performed; pending usage and ownership review.
+- Clean database bootstrap in isolated CI: not yet executed.
+- New incremental migrations: not yet created or applied.
+- Production: unchanged.
