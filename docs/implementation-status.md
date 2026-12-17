@@ -415,3 +415,23 @@ All document changes are on the development branch. No merge, Production migrati
 - `1fc0958`: resolved A-09 history/source alignment and added the duplicate-index finding A-17.
 - `94bc0c5`: updated Phase 1 plan; clean bootstrap remains the gate.
 - No database schema, data rows, Storage objects, policies, Auth settings or deployments changed. Production remains untouched.
+
+
+## Isolated CI database scaffold — 2026-12-17
+
+### Added on the development branch
+- `supabase/config.toml`: local Supabase configuration pinned to PostgreSQL major version 17.
+- `supabase/seed.sql`: deterministic fixture with content ID `00000000-0000-4000-8000-00000000c001`, section ID `00000000-0000-4000-8000-00000000c002`, and marker `CMS_HARDENING_TEST_2026_12_17`.
+- `supabase/tests/001_schema_baseline.test.sql`: pgTAP checks for baseline tables, templates, media constraints/policies, RLS, Storage bucket privacy/limits, scheduled job and anonymous Draft isolation.
+- `.github/workflows/database-ci.yml`: starts a local Supabase stack on a GitHub-hosted runner, resets only the local database, runs pgTAP and database lint, then stops the stack. It contains no Production credentials and does not link to a remote Supabase project.
+
+### Execution status
+- The workflow file and deterministic seed are committed, but GitHub currently reports zero workflow runs for the repository; no run is available for this commit.
+- Therefore the clean bootstrap, seed execution, pgTAP tests and lint have **not** been verified yet.
+- The test fixture has not been inserted into the shared Supabase database or any remote environment. It will be created only inside the ephemeral CI database when the workflow executes.
+- This container has no Docker or Podman runtime, and installing the Supabase CLI through `npx` timed out. Local execution was not possible here.
+- Next gate: enable/verify GitHub Actions execution for the repository or run the workflow from GitHub Actions UI. Do not claim a clean bootstrap until a successful run and logs are available.
+
+### Commit
+- `5cdbd62`: added the isolated database config, deterministic seed, pgTAP baseline tests and GitHub Actions workflow.
+- No Supabase cloud project, migration history, schema, data, Storage object, policy, Auth setting or deployment was changed.
