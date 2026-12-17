@@ -822,6 +822,9 @@ Every control that allows multiple selections must use a reusable chip-based mul
 - Preview must show the current working copy privately and must not alter publication status or the public version.
 - Publish must be a separate, clearly labeled action with a confirmation step that identifies the content being published.
 - Scheduled publishing must execute the same atomic publication workflow as manual Publish when `scheduled_at` is due. It must create a complete PUBLISH revision and update the public snapshot together; a failed operation must not expose a Published status without a snapshot, and retries must be idempotent.
+- The published snapshot must include a versioned media-object manifest (`bucket_id` + `storage_path`) and media metadata; signed URLs must be generated at read time and never stored in the snapshot.
+- A media object referenced by any active public snapshot cannot be soft-deleted or removed from Storage. Replacing media requires publishing the new snapshot first; cleanup is allowed only after no public snapshot references the old object.
+- After public-route cutover, Storage read policies must authorize files from published snapshot references, not mutable working-copy associations.
 - Archive, unpublish and soft-delete must make the public snapshot unavailable without deleting historical revisions.
 - The public website must render from the last explicitly published snapshot, not from mutable editor data.
 
