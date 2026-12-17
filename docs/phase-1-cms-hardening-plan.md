@@ -62,7 +62,7 @@ These are review items, not automatic deletion instructions. Do not remove polic
 1. Recover original SQL from the authoritative `supabase_migrations.schema_migrations.statements` ledger. **Done: all 10 statements recovered.**
 2. Compare every stored statement with its versioned repository file. **Done: 10/10 SQL bodies match.**
 3. Keep the recovered historical files immutable and use the 14-digit versions recorded by Supabase. **Done.**
-4. Validate a clean bootstrap in an ephemeral Supabase stack inside GitHub Actions. **Done: Run #25 passed with 11 migrations and 43 pgTAP assertions.**
+4. Validate a clean bootstrap in an ephemeral Supabase stack inside GitHub Actions. **Done: Run #30 passed with 12 migrations and 65 pgTAP assertions.**
 5. Do not reset the live database, replay applied migrations, mutate migration history or synthesize historical SQL.
 6. After clean bootstrap passes, create only additive forward-only migration files using `supabase migration new <name>`. **Done:** `.github/workflows/prepare-migration.yml` now generates the timestamped file from one reviewed pending SQL file and commits it only after isolated tests pass. The first generated migration is `20261217094635_add_content_publications.sql`.
 
@@ -71,7 +71,7 @@ These are review items, not automatic deletion instructions. Do not remove polic
 ### Phase 1B — Revision and publication safety
 1. Add a published snapshot read model while retaining existing working tables. **Prepared and CI-tested:** migration `20261217094635_add_content_publications.sql` creates `content_publications` and the public snapshot builder. Not applied to the shared database.
 2. Backfill the seven currently published contents additively from their current live state. **SQL is included in the migration; live backfill is pending explicit approval to apply it.**
-3. Add a complete revision snapshot contract and `is_restorable` flag. The 43 legacy revisions remain non-restorable; new revisions must include all supported associations.
+3. Add a complete revision snapshot contract and `is_restorable` flag. **Prepared and CI-tested:** migration `20261217095629_add_revision_snapshot_v1.sql` adds the flag and complete snapshot builder. The 43 legacy revisions remain non-restorable; the migration is not applied to the shared database.
 4. Implement a transactional content-mutation boundary: lock the content row, apply the requested mutation, create a complete revision, and link `based_on_revision_id` in one transaction.
 5. Implement atomic manual Publish, unpublish/archive and scheduled Publish. Publish must create a PUBLISH revision and replace the public snapshot in the same transaction.
 6. Refactor server actions so Save changes only the working copy, Preview remains private, and Publish is the only operation that changes the public snapshot.
@@ -79,6 +79,8 @@ These are review items, not automatic deletion instructions. Do not remove polic
 8. Replace public Storage authorization with snapshot-based media-object references; block deletion of files referenced by any active public snapshot.
 9. Remove public access to mutable working tables only after public routes and Storage access are verified against the snapshot.
 10. Replace restore with a transactional operation that restores the complete supported snapshot, preserves IDs and creates a new RESTORE revision without publishing.
+
+**Current blocker:** the database snapshot foundations are prepared, but the application actions have not yet been refactored. `saveContent` still forces `PUBLISHED`; `recordRevision` still ignores write errors and records an incomplete snapshot; `restoreRevision` remains non-transactional and omits media/taxonomy/relations; public routes still read mutable working tables; scheduled publication still uses the old status-only path. Do not apply these migrations to the shared database until the matching application code and route cutover are ready.
 
 **Exit criteria:** save cannot publish; edits do not change the current public version; manual and scheduled publish share one atomic path; a due item cannot become Published without a revision and snapshot; restore is atomic and complete; legacy revisions are explicitly non-restorable; media referenced by a public snapshot cannot be deleted; public access cannot read unpublished working data.
 
@@ -114,7 +116,7 @@ Environment decision:
 
 Implementation status:
 - The local Supabase config, deterministic `seed.sql`, pgTAP baseline tests and `.github/workflows/database-ci.yml` are now committed on the development branch.
-- GitHub Actions Run #25 completed successfully. The ephemeral Supabase stack started, all 11 development-branch migrations replayed from an empty local database, the deterministic seed executed, all 43 pgTAP assertions passed, 5 migration-reconciler tests passed, the CLI help check passed, `supabase db lint --level error --schema public` reported no schema errors, and the stack stopped successfully.
+- GitHub Actions Run #30 completed successfully. The ephemeral Supabase stack started, all 12 development-branch migrations replayed from an empty local database, the deterministic seed executed, all 65 pgTAP assertions passed, 5 migration-reconciler tests passed, the CLI help check passed, `supabase db lint --level error --schema public` reported no schema errors, and the stack stopped successfully.
 - The deterministic fixture (content `...c001`, section `...c002`, section-media `...c004`, block `...c005`) was created and tested only in the ephemeral local CI database, then discarded with the runner. It was never inserted into the shared Supabase database or any remote environment.
 - Local Docker/Podman is still unavailable in the execution container; GitHub Actions is the verified database test environment. The first incremental migration is committed on the development branch but not applied to the shared Supabase project.
 

@@ -493,3 +493,36 @@ All document changes are on the development branch. No merge, Production migrati
 - `.github/workflows/prepare-migration.yml` accepts exactly one reviewed `supabase/pending/<snake_case_name>.sql` file on the development branch.
 - It refuses to run when `supabase/.temp/project-ref` exists, generates the official timestamp using `supabase migration new`, rebuilds a local database, runs tests and lint, and commits the generated migration only after success.
 - The workflow has no remote Supabase credentials and does not apply migrations to Production.
+
+
+## Second additive Revision migration — 2026-12-17
+
+### Prepared migration
+- Generated through the CLI-backed workflow: `supabase/migrations/20261217095629_add_revision_snapshot_v1.sql`.
+- Adds `content_revisions.is_restorable BOOLEAN NOT NULL DEFAULT false`. Existing incomplete revision rows remain false; no legacy snapshot was rewritten.
+- Adds `build_content_revision_snapshot(uuid)`, a private-to-admin read function that captures content metadata, all sections and blocks, content media, section media, media asset metadata, media-object references, taxonomy associations and relation IDs.
+- The function refuses to build a complete snapshot when a referenced media asset is soft-deleted or its Storage object is missing.
+- Adds a database check constraint: a revision cannot be marked restorable unless it contains a valid schema-version-1 snapshot with all required arrays.
+- This migration does not yet change the application actions or make mutations atomic.
+
+### CI verification
+- GitHub Actions Run #30: [successful](https://github.com/hossainahmadloo/Portfolio-cms/actions/runs/50026086916).
+- 12 migrations applied from an empty ephemeral local database.
+- 65 pgTAP assertions passed across three test files.
+- Migration reconciler unit tests: 5/5 passed; CLI help check passed.
+- Public schema lint: no errors.
+- Test fixtures cover legacy non-restorable revision `...c006`, complete revision `...c007`, and rejection of invalid revision `...c008` (the invalid row is not persisted).
+
+### Application-level work still pending
+- Existing `recordRevision` still uses the old incomplete snapshot path and ignores write errors. Until it is refactored, new revisions created by the current application will receive the safe default `is_restorable=false`.
+- Existing `restoreRevision` does not yet enforce `is_restorable`; its action must be updated before the new flag can be relied on in the UI.
+- `saveContent` still forces `PUBLISHED`; public routes still read mutable working tables; the scheduled-publish path remains unchanged.
+- Therefore neither revision safety nor safe publication is complete. Do not apply either development migration to the shared Supabase database until the corresponding transactional application code and public-route cutover are ready.
+
+### Live Production recheck
+- Migration history remains 10 rows.
+- `content_publications` does not exist.
+- `content_revisions.is_restorable` does not exist.
+- Live counts remain 15 active contents, 1 soft-deleted content, 112 sections and 43 revisions.
+- Reserved test content ID `...c001` is absent.
+- No live schema, data, Storage, RLS, Auth or deployment change was made.
