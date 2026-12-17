@@ -14,8 +14,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: cms-database-ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: cms-supabase-local-db-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   database:
