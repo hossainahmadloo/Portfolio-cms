@@ -43,6 +43,7 @@ Improve the existing CMS without replacing it. The work is split into database/m
 | H-08 | No autosave or durable unsaved-state flow | Medium | Current editor relies on explicit form submission. |
 | H-09 | Media operations have failure windows | High | Upload/metadata and replacement/removal steps are not atomic; failures can leave orphaned files or broken associations. |
 | H-10 | No automated test suite/CI workflow found | High | Package scripts expose build/lint/typecheck and migration-reconcile tests only; no CMS behavior tests are tracked. |
+| H-11 | Scheduled publishing bypasses revision and snapshot workflow | High | Active `pg_cron` job `portfolio-cms-publish-due` directly updates `contents` to `PUBLISHED`; it does not create a complete revision or update the planned `content_publications` snapshot. |
 
 ### Advisor findings
 - One duplicate-index group on `public.kv_store_9cc30208` (three identical key indexes).
@@ -70,10 +71,11 @@ These are review items, not automatic deletion instructions. Do not remove polic
 4. Remove public access to mutable working tables only after public routes and Storage access are verified against the snapshot.
 5. Make Save update the working copy only.
 6. Make Publish the only operation that atomically records a publish revision and updates the public snapshot.
+7. Route scheduled publication through the same atomic Publish operation; remove the direct status-only cron update after the replacement path is verified.
 7. Replace restore with a transactional operation that restores the complete supported snapshot and creates a new revision.
 8. Mark legacy incomplete revisions as non-restorable until a safe compatibility path is proven.
 
-**Exit criteria:** save cannot publish; edits do not change the current public version; publish is explicit; restore is atomic and complete; public access cannot read unpublished working data.
+**Exit criteria:** save cannot publish; edits do not change the current public version; manual and scheduled publish share one atomic path; a due item cannot become Published without a revision and snapshot; restore is atomic and complete; public access cannot read unpublished working data.
 
 ### Phase 1C — Content Editor architecture
 1. Preserve the existing shared editor shell and separate Article / Case Study workflows.
