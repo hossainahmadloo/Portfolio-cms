@@ -62,7 +62,7 @@ node scripts/reconcile-migrations.mjs --history ./migration-history.json --migra
 | `APPLIED_WITHOUT_FILE` | نسخه در History ثبت شده اما فایل هم‌نسخه در پوشه نیست. |
 | `POSSIBLE_TIMESTAMP_MISMATCH` | نام نرمال‌شده مشابه است ولی timestamp فرق دارد؛ صرفاً سرنخ بررسی دستی است. |
 | `FILE_NOT_IN_HISTORY` | فایل SQL وجود دارد اما نسخه‌اش در History ورودی نیست. |
-| `INVALID_FILENAME` | نام فایل با یکی از الگوهای `YYYYMMDDHHMM_description.sql` یا `YYYYMMDDHHMMSS_description.sql` سازگار نیست. |
+| `INVALID_FILENAME` | نام فایل با الگوی `YYYYMMDDHHMMSS_description.sql` سازگار نیست. |
 | `DUPLICATE_FILE_VERSION` | بیش از یک فایل با یک شناسه‌ی نسخه پیدا شده است. |
 
 ## محدودیت مهم
@@ -74,3 +74,13 @@ node scripts/reconcile-migrations.mjs --history ./migration-history.json --migra
 ```bash
 node --test scripts/reconcile-migrations.test.mjs
 ```
+
+
+## استاندارد نام‌گذاری و وضعیت فعلی
+
+- استاندارد Migration جدید در Supabase CLI، timestamp چهارده‌رقمی با الگوی `YYYYMMDDHHMMSS_description.sql` است.
+- ابزار برای شناسایی فایل‌های قدیمی، prefix دوازده‌رقمی را هم می‌پذیرد؛ این فقط قابلیت تشخیص اختلاف تاریخی است و مجوز ساخت Migration جدید با timestamp دوازده‌رقمی نیست.
+- Migrationهای فعلی این مخزن با نسخه‌های ۱۴ رقمی ثبت‌شده در `supabase_migrations.schema_migrations` هم‌تراز شده‌اند.
+- متن SQL تاریخی از ستون `statements` در همان جدول قابل بازیابی است؛ این ابزار عمداً به دیتابیس وصل نمی‌شود و متن SQL را بررسی یا اجرا نمی‌کند.
+- برای ایجاد Migration جدید از `supabase migration new <name>` استفاده کنید تا timestamp استاندارد توسط CLI تولید شود.
+- گزارش بازیابی ۱۰ Migration: `docs/migration-reconciliation-report-2026-12-17.md`.
