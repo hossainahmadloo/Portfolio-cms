@@ -345,3 +345,32 @@ All document changes are on the development branch. No merge, Production migrati
 - Commit `d07a82505d0f7ec95c19aab7b994c152d26ea403` updates only `docs/CMS-Audit-Optimization-Plan.md` to mark A-01, A-02, A-03 and A-09 as re-verified from current evidence.
 - No application code, database schema, data rows, Storage objects, policies, Auth settings or deployments were changed during this re-verification.
 - Production remains untouched. RAG retrieval/indexing behavior did not change; no RAG re-indexing was performed.
+
+
+## Scheduled publication and schema-object re-verification — 2026-12-17
+
+### Additional verified database behavior
+- The active `pg_cron` job `portfolio-cms-publish-due` runs every minute.
+- Its current command directly updates due rows in `public.contents` from `SCHEDULED` to `PUBLISHED` and sets `published_at`.
+- The job does not create a `content_revisions` row and does not update the planned `content_publications` snapshot. It must be replaced with a call to the same atomic publication operation used by manual Publish before the public read model is cut over.
+- Read-only catalog inspection found 16 public tables (15 CMS tables plus `kv_store_9cc30208`), two custom public functions (`is_portfolio_admin`, `set_updated_at`), three CMS update triggers, two private Storage buckets and no public-schema views.
+- `portfolio-media` remains private with a 20 MiB limit and its original MIME allowlist. `portfolio-media-preview` remains private with a 50 MiB limit and its image/video/PDF allowlist. Neither bucket was changed during this inspection.
+- The duplicate `kv_store_9cc30208` indexes and overlapping RLS policies remain untouched pending usage/semantics review.
+
+### Synchronized requirement updates
+- Content Modeling now requires scheduled publication to use the same atomic transaction as manual Publish and defines the published snapshot as the public RAG source, if a public retrieval pipeline is ever implemented.
+- PRD now requires scheduled Publish to create a complete revision and snapshot atomically, with idempotent retry behavior.
+- RAG addendum now specifies that public indexing follows published snapshot changes only; Draft edits do not refresh the public retrieval index.
+- CMS audit plan now tracks the scheduled-publish bypass as A-16. Phase 1 plan tracks it as H-11.
+- These are documentation/contract changes only. No live RAG pipeline exists; no ingestion, embedding, vector write or re-index was performed.
+
+### Latest documentation-only commits
+- `d07a825`: re-verified A-01/A-02/A-03/A-09 from source and migration inventory.
+- `208fea2`: recorded current branch, migration and environment status.
+- `683542b`: documented the ephemeral CI database strategy and Supabase Branching cost boundary.
+- `de71375`: added atomic scheduled publication and public snapshot/RAG rules to Content Modeling.
+- `ac92074`: synchronized scheduled publication and public snapshot/RAG requirements in the PRD.
+- `89b8cba`: synchronized the RAG retrieval contract.
+- `cfb2b75`: recorded the scheduled-publishing database finding in the audit plan.
+- `0425483`: added scheduled publication to the Phase 1 hardening sequence.
+- No application code, schema, data, Storage objects, policies, Auth settings or deployments were changed by these commits. Production remains untouched.
