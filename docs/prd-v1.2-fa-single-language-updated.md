@@ -821,6 +821,7 @@ Every control that allows multiple selections must use a reusable chip-based mul
 - Editing a Published item must not change the public version until the user explicitly publishes the new working version.
 - Preview must show the current working copy privately and must not alter publication status or the public version.
 - Publish must be a separate, clearly labeled action with a confirmation step that identifies the content being published.
+- Scheduled publishing must execute the same atomic publication workflow as manual Publish when `scheduled_at` is due. It must create a complete PUBLISH revision and update the public snapshot together; a failed operation must not expose a Published status without a snapshot, and retries must be idempotent.
 - Archive, unpublish and soft-delete must make the public snapshot unavailable without deleting historical revisions.
 - The public website must render from the last explicitly published snapshot, not from mutable editor data.
 
@@ -843,6 +844,7 @@ Every control that allows multiple selections must use a reusable chip-based mul
 - Unpublished working data must not be exposed through anonymous Data API reads.
 - The published snapshot must include all data needed to render the page consistently, including section/block order and media associations.
 - Existing published content must be backfilled into the new publication read model additively; no existing content row or ID may be replaced.
+- If public RAG/retrieval is implemented, it must index the published snapshot only. Draft edits must not refresh the public retrieval index; successful manual/scheduled publication and unpublish/archive/soft-delete events must update or remove the corresponding public entry.
 
 ## 21. Content Editor architecture
 
