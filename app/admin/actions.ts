@@ -55,7 +55,7 @@ export async function saveSection(form:FormData){
  let contentData:Record<string,unknown>={};
  try{contentData=JSON.parse(String(form.get("content_json")||"{}"));}catch{redirect(path+"?error=json");}
  if(typeof contentData.html==="string"){contentData.html=sanitizeRichHtml(contentData.html);contentData.text=typeof contentData.text==="string"?contentData.text:"";}if(sectionId){const {data:existing}=await s.from("content_sections").select("content_data").eq("id",sectionId).eq("content_id",contentId).maybeSingle();contentData={...((existing?.content_data??{}) as Record<string,unknown>),...contentData};}
- const payload={content_id:contentId,section_key:String(form.get("section_key")||"section-"+Date.now()),section_type:sectionType,title:String(form.get("title")||""),content_data:contentData,sort_order:Number(form.get("sort_order")||0),is_visible:form.get("is_visible")==="on"};
+ const payload={content_id:contentId,section_key:String(form.get("section_key")||"").trim()||("section-"+randomUUID()),section_type:sectionType,title:String(form.get("title")||""),content_data:contentData,sort_order:Number(form.get("sort_order")||0),is_visible:form.get("is_visible")==="on"};
  const result=sectionId?await s.from("content_sections").update(payload).eq("id",sectionId).select("id").single():await s.from("content_sections").insert(payload).select("id").single();
  if(result.error)redirect(path+"?error=section");
  await recordRevision(s,contentId,"MANUAL_SAVE","ویرایش سکشن");const {data:owner}=await s.from("contents").select("slug").eq("id",contentId).maybeSingle();revalidatePath(path);if(owner?.slug)revalidatePath("/content/"+owner.slug);redirect(path+"?newSection="+result.data.id+"&saved=1");
