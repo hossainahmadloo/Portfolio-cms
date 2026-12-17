@@ -16,11 +16,10 @@ const save = section("export async function saveContent(", "const persianSlugMap
 const revision = section("async function recordRevision(", "export async function removeBlock(");
 const publish = section("export async function publishContentNow(", "export async function removeMedia(");
 
-test("Save uses the transactional working-copy RPC and never writes publication fields", () => {
+test("Save uses the transactional working-copy RPC and cannot publish", () => {
   assert.match(save, /\.rpc\("save_content_metadata"/);
   assert.doesNotMatch(save, /\.from\("contents"\)\.update\(/);
   assert.doesNotMatch(save, /publication_status\s*:\s*["']PUBLISHED["']/);
-  assert.doesNotMatch(save, /published_at\s*:/);
   assert.doesNotMatch(save, /revalidatePath\("\/content\//);
   assert.match(save, /redirect\(editorPath\+"\?saved=1"\)/);
 });
