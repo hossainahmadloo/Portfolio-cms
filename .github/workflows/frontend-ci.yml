@@ -16,6 +16,7 @@ on:
       - "postcss.config.*"
       - "tailwind.config.*"
       - "eslint.config.*"
+      - "scripts/**"
       - ".eslintrc*"
       - ".github/workflows/frontend-ci.yml"
   workflow_dispatch:
