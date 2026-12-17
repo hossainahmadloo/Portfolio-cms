@@ -1,0 +1,60 @@
+name: CMS Database CI
+
+on:
+  push:
+    branches:
+      - feat/migration-reconciliation-tool
+  pull_request:
+    branches:
+      - feat/migration-reconciliation-tool
+      - feat/streamlined-content-creation
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cms-database-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SUPABASE_TELEMETRY_DISABLED: "1"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: 3.6.0
+
+      - name: Verify CLI version
+        run: supabase --version
+
+      - name: Guard against remote project linking
+        run: |
+          if [ -f supabase/.temp/project-ref ]; then
+            echo "CI must use an isolated local database and must not be linked to a remote project."
+            exit 1
+          fi
+
+      - name: Start isolated Supabase stack
+        run: supabase start
+
+      - name: Rebuild local database from migrations and seed
+        run: supabase db reset
+
+      - name: Run pgTAP database tests
+        run: supabase test db
+
+      - name: Lint public database schema
+        run: supabase db lint --level error --schema public
+
+      - name: Stop local Supabase stack
+        if: always()
+        run: supabase stop --no-backup
