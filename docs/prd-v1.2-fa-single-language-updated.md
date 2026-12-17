@@ -837,6 +837,9 @@ Every control that allows multiple selections must use a reusable chip-based mul
 - New revision snapshots must use `schema_version = 1` and include content metadata, sections, ordered blocks, content-level and section-level media associations, taxonomy IDs, relation IDs and media-object references.
 - Add `is_restorable` to `content_revisions`. Existing incomplete revisions remain `false`; new revisions become `true` only after a complete snapshot has been stored in the same transaction.
 - Restore must reject legacy/incomplete revisions and must preserve existing section/block IDs. Restore creates a new working revision and never changes the current public snapshot.
+- Save must call the transactional metadata-save operation, create a complete MANUAL_SAVE revision, and must not update publication status, published_at, scheduled_at or the Published Snapshot.
+- Publish must call one transactional operation that updates publication status, creates a PUBLISH revision, and replaces the Published Snapshot. If any step fails, all steps must roll back.
+- Public routes must read only rows from `content_publications` where `is_public = true`; they must not read mutable working tables for public content.
 - Revisions are immutable and individually identifiable.
 - Restore creates a new working revision based on the selected historical revision; it does not overwrite that historical revision.
 - Restore does not publish. The user must Preview and Publish separately.

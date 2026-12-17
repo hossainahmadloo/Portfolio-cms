@@ -12,7 +12,7 @@
 - The three previously tracked SQL files were compared against their corresponding stored statements. Two matched exactly; the third matched exactly after removing its explanatory SQL comments.
 - Ten correctly versioned migration files were restored to the repository using the exact SQL stored in the database. The three legacy 12-digit filenames were removed after their content was mapped to the original 14-digit database versions.
 - Every restored file was compared with its stored database statement. Two files are byte-for-byte identical; the other eight differ only by one final newline. All 10 SQL bodies otherwise match exactly.
-- No SQL was executed or replayed against the live Supabase project. All 12 migration files were executed only against a fresh ephemeral local Supabase database in GitHub Actions; its test fixture and database were discarded with the runner. No live database schema, data, migration history, Storage object, policy, Auth setting or deployment was changed.
+- No SQL was executed or replayed against the live Supabase project. All 13 migration files were executed only against a fresh ephemeral local Supabase database in GitHub Actions; its test fixture and database were discarded with the runner. No live database schema, data, migration history, Storage object, policy, Auth setting or deployment was changed.
 
 ## Reconciled result
 
@@ -20,17 +20,17 @@
 |---|---:|
 | Applied migration history rows | 10 |
 | Historical SQL files matching Production baseline | 10 |
-| Development-only incremental migration files | 2 |
-| Total SQL migration files on development branch | 12 |
+| Development-only incremental migration files | 3 |
+| Total SQL migration files on development branch | 13 |
 | Exact version matches | 10 |
 | Applied versions without exact-version file | 0 |
 | Name-based candidate associations | 0 |
-| Development-only files not yet in Production history (expected) | 2 |
+| Development-only files not yet in Production history (expected) | 3 |
 | Duplicate history versions | 0 |
 | Duplicate repository file versions | 0 |
 | SQL statement bodies matching stored history | 10 / 10 |
 
-**Status: Historical Production baseline reconciled; two additive development-only migrations are prepared and CI-tested.**
+**Status: Historical Production baseline reconciled; three additive development-only migrations are prepared and CI-tested.**
 
 ## Recovered migration inventory
 
@@ -65,12 +65,12 @@ The other reviewed objects include the two Storage buckets, section-media table 
 3. Build and validate a clean database in an isolated ephemeral Supabase stack in GitHub Actions. Never point `db reset` at the shared Production project.
 4. Add future changes only as additive forward migrations after the clean bootstrap succeeds.
 5. Existing Production migration history is now aligned by version, but no Production migration was applied during this reconciliation.
-6. A clean bootstrap passed in GitHub Actions Run #30: all 12 migrations applied from an empty local database, the deterministic seed executed, 65 pgTAP assertions and 5 migration-reconciler unit tests passed, the CLI help check passed, public-schema lint reported no errors, and the local stack was stopped.
-7. Before any new remote migration, review the SQL and verify local/remote migration lists. Both current development-only migrations have passed local CI but are not applied remotely. Production execution remains a separately approved operation.
+6. A clean bootstrap passed in GitHub Actions Run #46: all 13 migrations applied from an empty local database, the deterministic seed executed, 91 pgTAP assertions and 5 migration-reconciler unit tests passed, the CLI help check passed, public-schema lint reported no errors, and the local stack was stopped.
+7. Before any new remote migration, review the SQL and verify local/remote migration lists. All three current development-only migrations have passed local CI but are not applied remotely. Production execution remains a separately approved operation.
 
 ## Verification boundary
 
-The exact Production-history-to-repository comparison was performed read-only and all 10 historical SQL bodies matched. The development branch now contains two additional, forward-only migrations that are expected not to appear in Production history until separately approved and applied. GitHub Actions Run #25 applied all 11 development-branch migrations to a fresh ephemeral database, passed 43 pgTAP assertions and all five migration-reconciler unit tests, passed the CLI help check, and reported no public-schema lint errors. The strict CLI comparison against a saved 10-row JSON export was not separately run; the 10/10 historical source comparison was performed directly against the live read-only history result and repository files.
+The exact Production-history-to-repository comparison was performed read-only and all 10 historical SQL bodies matched. The development branch now contains three additional, forward-only migrations that are expected not to appear in Production history until separately approved and applied. GitHub Actions Run #25 applied all 11 development-branch migrations to a fresh ephemeral database, passed 43 pgTAP assertions and all five migration-reconciler unit tests, passed the CLI help check, and reported no public-schema lint errors. The strict CLI comparison against a saved 10-row JSON export was not separately run; the 10/10 historical source comparison was performed directly against the live read-only history result and repository files.
 
 ## Decision boundary
 

@@ -137,7 +137,7 @@ Build موفق، رفتار RLS، آپلود واقعی، restore، autosave ی�
 - **Files/tables:** `supabase/migrations/*`; `supabase_migrations.schema_migrations`; گزارش تطبیق Migration.
 - **Solution:** تاریخچه بازیابی‌شده را immutable نگه داریم؛ Migration جدید فقط با Supabase CLI و timestamp استاندارد ۱۴ رقمی ساخته شود. Bootstrap تمیز در CI ایزوله تأیید شده است؛ این تاریخچه باید immutable بماند.
 - **Dependencies:** کنترل عدم اتصال workflow به Production؛ اجرای clean bootstrap در CI با موفقیت انجام شده است.
-- **Acceptance:** ۱۰/۱۰ نسخه تاریخی و SQL هم‌تراز شده‌اند؛ دو Migration افزایشی توسعه‌ای با CI موفق آماده شده‌اند؛ clean bootstrap و ۶۵ تست schema در CI موفق است؛ هیچ Migration قدیمی روی Production دوباره اجرا نشود.
+- **Acceptance:** ۱۰/۱۰ نسخه تاریخی و SQL هم‌تراز شده‌اند؛ سه Migration افزایشی توسعه‌ای با CI موفق آماده شده‌اند؛ clean bootstrap و ۹۱ تست schema در CI موفق است؛ هیچ Migration قدیمی روی Production دوباره اجرا نشود.
 
 ### A-10 — ممیزی Policyهای RLS و جدول‌های بدون Policy
 - **Severity:** Critical | **Status:** OPEN | **Confidence:** Needs recheck

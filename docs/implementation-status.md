@@ -526,3 +526,39 @@ All document changes are on the development branch. No merge, Production migrati
 - Live counts remain 15 active contents, 1 soft-deleted content, 112 sections and 43 revisions.
 - Reserved test content ID `...c001` is absent.
 - No live schema, data, Storage, RLS, Auth or deployment change was made.
+
+
+## Third additive migration — transactional metadata Save and manual Publish
+
+### Prepared migration
+- Generated: `supabase/migrations/20261217101601_revision_and_manual_publish.sql`.
+- Adds `record_content_revision`: content-row lock, sequential revision numbering, predecessor link, complete schema-v1 snapshot, and `is_restorable=true`.
+- Adds `save_content_metadata`: updates editable metadata and creates MANUAL_SAVE revision in the same transaction; rejects publication lifecycle fields and leaves Published Snapshot untouched.
+- Adds `publish_content`: updates publication status, creates PUBLISH revision, builds public snapshot and updates `content_publications` in one transaction.
+- These functions are not yet wired into the Next.js actions. Existing Save and Publish actions still use their old direct-table paths until the application refactor is committed.
+
+### CI verification
+- GitHub Actions Run #46: [successful](https://github.com/hossainahmadloo/Portfolio-cms/actions/runs/50029744532).
+- 13 migrations applied from an empty ephemeral database.
+- 91 pgTAP assertions passed across four test files.
+- 5 migration-reconciler unit tests passed; CLI help check passed.
+- Public schema lint: no errors.
+- New tests verify Save does not mutate the public snapshot, Publish points the public snapshot at a PUBLISH revision, and both revisions are complete/restorable.
+
+### Frontend CI
+- GitHub Actions Run #11 completed the Lint, Type Check and Production Build steps successfully.
+- Added `eslint.config.mjs`, pinned ESLint/Next lint dependencies and committed `package-lock.json` for repeatable installs.
+- Admin feedback is scoped to the admin layout and wrapped in Suspense; restore is blocked until transactional restore exists.
+
+### Remaining application work
+- Refactor `saveContent` to call `save_content_metadata` and stop forcing `PUBLISHED`.
+- Refactor `publishContentNow` to call `publish_content`.
+- Refactor the shared `recordRevision` helper to call `record_content_revision` and propagate errors; move section/block/media/taxonomy/relation/template mutations into transaction-boundary RPCs.
+- Switch public home and detail routes to `content_publications`; add snapshot-based Storage authorization before removing mutable-table public access.
+- Replace the status-only cron with transactional scheduled publication; implement archive/unpublish and transactional restore.
+- Editor redesign remains after these backend and publication-safety steps.
+
+### Production status
+- The shared Supabase project remains unchanged: 10 migration-history rows; no `content_publications` table; no `is_restorable` column; 15 active contents, 1 soft-deleted content, 112 sections and 43 revisions.
+- Reserved test fixture ID `...c001` is absent.
+- No remote migration, data, Storage, RLS, Auth or Production deployment was performed.
