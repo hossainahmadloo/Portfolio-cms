@@ -133,11 +133,11 @@ Build موفق، رفتار RLS، آپلود واقعی، restore، autosave ی�
 
 ### A-09 — ناسازگاری احتمالی Migration history و فایل‌های migration مخزن
 - **Severity:** Critical | **Status:** RESOLVED | **Confidence:** Verified (read-only DB history and repository comparison, 2026-12-17)
-- **Evidence:** هر ۱۰ رکورد history از ستون `statements` در `supabase_migrations.schema_migrations` بازیابی شد. اکنون ۱۰ فایل با version دقیق ۱۴ رقمی در مخزن وجود دارد و هر ۱۰ متن SQL با statement ثبت‌شده برابر است (اختلاف احتمالی فقط newline انتهایی فایل است). سه نام ۱۲ رقمی قدیمی با نسخه‌های اصلی جایگزین شدند. هیچ SQL روی دیتابیس زنده اجرا یا replay نشده است. GitHub Actions Run #8 دیتابیس محلی خالی را با هر ۱۰ فایل ساخت، ۲۰ تست pgTAP را پاس کرد و lint خطای schema گزارش نکرد. گزارش: `docs/migration-reconciliation-report-2026-12-17.md`.
+- **Evidence:** هر ۱۰ رکورد history از ستون `statements` در `supabase_migrations.schema_migrations` بازیابی شد. اکنون ۱۰ فایل با version دقیق ۱۴ رقمی در مخزن وجود دارد و هر ۱۰ متن SQL با statement ثبت‌شده برابر است (اختلاف احتمالی فقط newline انتهایی فایل است). سه نام ۱۲ رقمی قدیمی با نسخه‌های اصلی جایگزین شدند. هیچ SQL روی دیتابیس زنده اجرا یا replay نشده است. GitHub Actions Run #25 دیتابیس محلی خالی را با ۱۱ فایل ساخت، ۴۳ تست pgTAP و ۵ تست ابزار Migration را پاس کرد و lint خطای schema گزارش نکرد. فایل یازدهم یک Migration افزایشی توسعه‌ای است و عمداً در تاریخچه Production وجود ندارد. گزارش: `docs/migration-reconciliation-report-2026-12-17.md`.
 - **Files/tables:** `supabase/migrations/*`; `supabase_migrations.schema_migrations`; گزارش تطبیق Migration.
 - **Solution:** تاریخچه بازیابی‌شده را immutable نگه داریم؛ Migration جدید فقط با Supabase CLI و timestamp استاندارد ۱۴ رقمی ساخته شود. Bootstrap تمیز در CI ایزوله تأیید شده است؛ این تاریخچه باید immutable بماند.
 - **Dependencies:** کنترل عدم اتصال workflow به Production؛ اجرای clean bootstrap در CI با موفقیت انجام شده است.
-- **Acceptance:** ۱۰/۱۰ نسخه و SQL هم‌تراز شده‌اند؛ clean bootstrap و ۲۰ تست schema در CI موفق است؛ هیچ Migration قدیمی روی Production دوباره اجرا نشود.
+- **Acceptance:** ۱۰/۱۰ نسخه تاریخی و SQL هم‌تراز شده‌اند؛ یک Migration افزایشی توسعه‌ای با CI موفق آماده شده؛ clean bootstrap و ۴۳ تست schema در CI موفق است؛ هیچ Migration قدیمی روی Production دوباره اجرا نشود.
 
 ### A-10 — ممیزی Policyهای RLS و جدول‌های بدون Policy
 - **Severity:** Critical | **Status:** OPEN | **Confidence:** Needs recheck

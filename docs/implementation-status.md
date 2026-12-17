@@ -462,3 +462,34 @@ All document changes are on the development branch. No merge, Production migrati
 - The deterministic fixture ID `00000000-0000-4000-8000-00000000c001` and marker `CMS_HARDENING_TEST_2026_12_17` were inserted and verified only in that ephemeral database. The runner and database were discarded after the run.
 - Production still has 15 active content rows, 1 soft-deleted row and 43 revisions; the reserved fixture ID is absent. Its 10 migration history rows remain unchanged.
 - No Production schema, data, Storage, RLS, Auth or deployment change was made.
+
+
+## First additive Published Snapshot migration — 2026-12-17
+
+### Prepared migration
+- Generated through the new CLI-backed workflow: `supabase/migrations/20261217094635_add_content_publications.sql`.
+- Adds `public.content_publications`, its RLS policies and indexes, and the admin-only `public.build_content_snapshot(uuid)` function.
+- The snapshot contract includes visible sections, ordered blocks, media references, a flattened `media_objects` manifest, taxonomies and relation IDs. Signed URLs are not stored.
+- Backfills currently Published content when the migration is applied. Legacy rows intentionally use `revision_id = NULL` where no exact historical publication revision can be proven.
+- The snapshot builder fails if referenced media objects are missing or soft-deleted; this prevents publishing an incomplete media manifest.
+- The migration is additive. It does not change public routes, Save/Publish behavior, the existing cron job or the live database.
+
+### CI verification
+- GitHub Actions Run #25: [successful](https://github.com/hossainahmadloo/Portfolio-cms/actions/runs/50024425426).
+- 11 migrations applied from an empty ephemeral local database.
+- 43 pgTAP assertions passed across two test files.
+- Migration reconciler unit tests: 5/5 passed; CLI help check passed.
+- Public schema lint: no errors.
+- The new test fixture includes content ID `00000000-0000-4000-8000-00000000c001`, section ID `00000000-0000-4000-8000-00000000c002`, section-media ID `00000000-0000-4000-8000-00000000c004`, block ID `00000000-0000-4000-8000-00000000c005`, and marker `CMS_HARDENING_TEST_2026_12_17`. It exists only in the ephemeral CI database and was discarded with the runner.
+
+### Live Production recheck
+- Supabase migration history remains at the original 10 rows.
+- `public.content_publications` does not exist in the live project.
+- Live data remains 15 active contents, 1 soft-deleted content, 112 sections and 43 revisions.
+- The reserved test content ID is absent.
+- No live schema, data, Storage, RLS, Auth or deployment change was made.
+
+### Repeatable migration workflow
+- `.github/workflows/prepare-migration.yml` accepts exactly one reviewed `supabase/pending/<snake_case_name>.sql` file on the development branch.
+- It refuses to run when `supabase/.temp/project-ref` exists, generates the official timestamp using `supabase migration new`, rebuilds a local database, runs tests and lint, and commits the generated migration only after success.
+- The workflow has no remote Supabase credentials and does not apply migrations to Production.

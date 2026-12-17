@@ -62,21 +62,21 @@ These are review items, not automatic deletion instructions. Do not remove polic
 1. Recover original SQL from the authoritative `supabase_migrations.schema_migrations.statements` ledger. **Done: all 10 statements recovered.**
 2. Compare every stored statement with its versioned repository file. **Done: 10/10 SQL bodies match.**
 3. Keep the recovered historical files immutable and use the 14-digit versions recorded by Supabase. **Done.**
-4. Validate a clean bootstrap in an ephemeral Supabase stack inside GitHub Actions. **Done: Run #8 passed.**
+4. Validate a clean bootstrap in an ephemeral Supabase stack inside GitHub Actions. **Done: Run #25 passed with 11 migrations and 43 pgTAP assertions.**
 5. Do not reset the live database, replay applied migrations, mutate migration history or synthesize historical SQL.
-6. After clean bootstrap passes, create only additive forward-only migration files using `supabase migration new <name>`.
+6. After clean bootstrap passes, create only additive forward-only migration files using `supabase migration new <name>`. **Done:** `.github/workflows/prepare-migration.yml` now generates the timestamped file from one reviewed pending SQL file and commits it only after isolated tests pass. The first generated migration is `20261217094635_add_content_publications.sql`.
 
-**Exit criteria:** historical inventory and SQL source are reconciled; clean bootstrap and schema assertions pass in isolated CI; forward-only migration workflow is documented. **All Phase 1A exit criteria are met.**
+**Exit criteria:** historical inventory and SQL source are reconciled; clean bootstrap and schema assertions pass in isolated CI; forward-only migration workflow is documented and exercised. **All Phase 1A exit criteria are met.** The development branch now has one additive migration beyond the 10-file Production baseline; it is CI-tested but not applied remotely.
 
 ### Phase 1B — Revision and publication safety
-1. Add a published snapshot read model while retaining existing working tables.
-2. Backfill the seven currently published contents additively from their current live state.
+1. Add a published snapshot read model while retaining existing working tables. **Prepared and CI-tested:** migration `20261217094635_add_content_publications.sql` creates `content_publications` and the public snapshot builder. Not applied to the shared database.
+2. Backfill the seven currently published contents additively from their current live state. **SQL is included in the migration; live backfill is pending explicit approval to apply it.**
 3. Move public pages/lists to the published read model.
 4. Remove public access to mutable working tables only after public routes and Storage access are verified against the snapshot.
 5. Make Save update the working copy only.
 6. Make Publish the only operation that atomically records a publish revision and updates the public snapshot.
 7. Route scheduled publication through the same atomic Publish operation; remove the direct status-only cron update after the replacement path is verified.
-7. Replace restore with a transactional operation that restores the complete supported snapshot and creates a new revision.
+8. Replace restore with a transactional operation that restores the complete supported snapshot and creates a new revision.
 8. Mark legacy incomplete revisions as non-restorable until a safe compatibility path is proven.
 
 **Exit criteria:** save cannot publish; edits do not change the current public version; manual and scheduled publish share one atomic path; a due item cannot become Published without a revision and snapshot; restore is atomic and complete; public access cannot read unpublished working data.
@@ -107,7 +107,7 @@ The current Vercel Preview deployment does not imply a separate Supabase databas
 Environment decision:
 - The Supabase organization is currently on the Free plan. Managed Supabase Branching requires Pro; the current branch quote is USD 0.01344/hour. No branch has been created.
 - The user's local environment was previously reported without Docker Desktop/local Supabase.
-- Preferred test isolation: an ephemeral local Supabase stack started inside a GitHub Actions runner (Docker is available on the hosted runner). Each run starts from an empty database, applies the repository migrations and deterministic seed, runs tests, and is discarded with the runner. This is not a persistent interactive database; local Docker or an explicitly approved paid remote environment would be needed for that.
+- Preferred test isolation: an ephemeral local Supabase stack started inside a GitHub Actions runner. **Implemented and verified:** Run #25 applied the 11-file development migration chain and passed 43 pgTAP tests. No managed Supabase Branch was created. (Docker is available on the hosted runner). Each run starts from an empty database, applies the repository migrations and deterministic seed, runs tests, and is discarded with the runner. This is not a persistent interactive database; local Docker or an explicitly approved paid remote environment would be needed for that.
 - The workflow must not link to the Production project, use Production credentials, or run `db reset --linked`.
 - GitHub Actions usage must remain within the account's included quota; any paid usage requires prior approval.
 
