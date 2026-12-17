@@ -68,7 +68,7 @@ The other reviewed objects include the two Storage buckets, section-media table 
 
 ## Verification boundary
 
-The exact database-history-to-repository comparison was performed read-only and all 10 SQL bodies matched. A clean database bootstrap, seed, 20 pgTAP assertions and schema lint passed in Run #8. The committed Node CLI and its automated test suite are now included in the workflow; their first execution is pending in Run #12.
+The exact database-history-to-repository comparison was performed read-only and all 10 SQL bodies matched. A clean database bootstrap, seed, 20 pgTAP assertions and schema lint passed in Runs #8 and #14. The committed Node CLI help check and all six automated unit tests passed in Run #14. The strict CLI comparison against a saved 10-row JSON export was not separately run; the 10/10 source comparison was performed directly against the live read-only history result and repository files.
 
 ## Decision boundary
 
@@ -77,6 +77,6 @@ The exact database-history-to-repository comparison was performed read-only and 
 - Version alignment in the development branch: complete.
 - Duplicate-index cleanup: not performed; pending usage and ownership review.
 - Clean database bootstrap in isolated CI: passed Run #8.
-- Migration reconciler CLI/unit tests: included in CI; first run pending.
+- Migration reconciler CLI/unit tests: 6/6 passed in Run #14; CLI help check passed.
 - New incremental migrations: not yet created or applied.
 - Production: unchanged.
