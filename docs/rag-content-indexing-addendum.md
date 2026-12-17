@@ -23,7 +23,7 @@ Every indexed chunk should retain, where available:
 - **Article:** preserve article identity and block order. Do not merge unrelated articles into one chunk.
 - Keep the Persian source text as the source of truth; do not create or imply an English content variant.
 - Index only content eligible under the publication/access policy. Draft and private content must not be exposed through public retrieval.
-- A content edit, publish/unpublish, soft delete, section change or block change must trigger a corresponding re-index or removal operation.
+- For the public retrieval index, only a successful change to the published snapshot is an indexing source event. Draft edits, including edits to an already-published item's working copy, must not change public retrieval until that working copy is explicitly published. Unpublish, archive and soft-delete must remove or invalidate the corresponding public entry.
 
 ## Compatibility
 
@@ -36,7 +36,7 @@ This repository change documents the required RAG behavior only. No active embed
 
 ## Creation-flow impact
 
-This UX change does not introduce a new content entity or a new chunking model. Once a Draft is created, the RAG ingestion policy must continue to exclude it from public retrieval. After Case Study template selection, each instantiated section must carry the selected template/version context when indexed. Article creation uses the active Article template and its ordered body section. Updates to title, description, slug, template assignment, sections, blocks, taxonomy, publish state and soft deletion must remain eligible triggers for index refresh or removal according to access policy.
+This UX change does not introduce a new content entity or a new chunking model. Once a Draft is created, the RAG ingestion policy must continue to exclude it from public retrieval. After Case Study template selection, each instantiated section must carry the selected template/version context when indexed. Article creation uses the active Article template and its ordered body section. Updates to title, description, slug, template assignment, sections, blocks, taxonomy and media become public-index triggers only when they are committed into a new published snapshot. Draft creation and working-copy edits do not refresh the public index. Manual and scheduled publication use the same snapshot event; unpublish, archive and soft deletion invalidate/remove the corresponding public entry. A future private/admin index must use a separate authorization boundary and must not be mixed with the public namespace.
 
 The chip-based taxonomy UI changes only how selected taxonomy IDs are entered; it must not alter taxonomy IDs, relationships or the retrieval metadata contract.
 
@@ -93,3 +93,17 @@ Per-section media references now allow edits to alt text, caption, description a
 ## Sample Article indexing boundary — 2026-12-16
 
 Four sample Article records have been seeded as DRAFT for CMS authoring and private preview. If a live RAG pipeline is implemented later, these drafts must not enter any public retrieval/index namespace. Any private/admin indexing must remain separately authorized and explicitly scoped; no such pipeline was created or run for these samples. If the owner approves and publishes a sample after editing, re-index only that approved published revision and preserve its content/section identity and revision boundary.
+
+
+## Published Snapshot as the public retrieval source — 2026-12-17
+
+The CMS publication architecture now defines `content_publications.snapshot` as the immutable source for public rendering. If/when a public RAG pipeline is implemented, it must consume the same published snapshot rather than reading mutable `contents`, `content_sections` or `content_blocks` working rows.
+
+- A new public index version is created only after a successful manual or scheduled publication transaction.
+- Draft saves and edits to the working copy of an already-published item do not update the public retrieval index.
+- Unpublish, archive and soft-delete invalidate or remove the published revision from the public index.
+- Each indexed chunk retains the publication/revision identity as well as content, section and block identity/order.
+- Scheduled publishing must not use a separate indexing path; it follows the same atomic publication event as manual Publish.
+- A future private/admin retrieval index must be separate, access-controlled and explicitly scoped.
+
+This is a documentation contract only. No live RAG ingestion, embedding, vector storage, indexing job or re-index operation was performed.
