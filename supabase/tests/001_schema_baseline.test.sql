@@ -1,17 +1,22 @@
 create extension if not exists pgtap with schema extensions;
 
+begin;
 select plan(20);
 
-select has_table('public', 'contents', 'contents table exists');
-select has_table('public', 'content_section_media', 'section-scoped media table exists');
-select has_table('public', 'content_revisions', 'revision table exists');
-select has_table('public', 'kv_store_9cc30208', 'legacy KV table from migration history exists');
+select ok(to_regclass('public.contents') is not null, 'contents table exists');
+select ok(to_regclass('public.content_section_media') is not null, 'section-scoped media table exists');
+select ok(to_regclass('public.content_revisions') is not null, 'revision table exists');
+select ok(to_regclass('public.kv_store_9cc30208') is not null, 'legacy KV table from migration history exists');
 
 select is((select count(*)::integer from public.templates), 4, 'four base templates are seeded');
 select is((select count(*)::integer from public.template_section_definitions), 37, 'all template section definitions are seeded');
 select is((select count(*)::integer from public.taxonomies), 7, 'base taxonomies are seeded');
 
-select col_is_null('public', 'content_section_media', 'media_id', 'section media asset is nullable for video embeds');
+select ok(
+  (select is_nullable = 'YES' from information_schema.columns
+   where table_schema = 'public' and table_name = 'content_section_media' and column_name = 'media_id'),
+  'section media asset is nullable for video embeds'
+);
 select ok(
   not exists (
     select 1
@@ -61,3 +66,4 @@ select is(
 );
 
 select * from finish();
+rollback;
