@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { getPublishedContentCards } from "@/lib/content-publications";
 
 export const revalidate = 60;
 
@@ -15,6 +16,10 @@ type PublicCard = {
 };
 
 async function getPublishedContent(contentType: "ARTICLE" | "CASE_STUDY", limit: number) {
+  if (process.env.CMS_PUBLISHED_SNAPSHOT_READS === "true") {
+    return getPublishedContentCards(contentType, limit);
+  }
+
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("contents")
