@@ -110,6 +110,12 @@ Environment decision:
 - The workflow must not link to the Production project, use Production credentials, or run `db reset --linked`.
 - GitHub Actions usage must remain within the account's included quota; any paid usage requires prior approval.
 
+Implementation status:
+- The local Supabase config, deterministic `seed.sql`, pgTAP baseline tests and `.github/workflows/database-ci.yml` are now committed on the development branch.
+- The workflow has not produced a run yet; GitHub currently reports zero workflow runs. Clean bootstrap and tests are therefore still unverified.
+- The deterministic fixture is defined only in the local/CI seed. It has not been inserted into the shared Supabase database or any remote environment.
+- The current execution container has no Docker/Podman runtime, and the CLI install attempt timed out; local execution was not possible.
+
 Therefore:
 - Do not insert test content into the shared database.
 - First make the repository bootstrap reproducible, then validate it in the ephemeral isolated runner.
