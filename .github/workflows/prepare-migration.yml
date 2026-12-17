@@ -1,0 +1,119 @@
+name: Prepare reviewed Supabase migration
+
+on:
+  push:
+    branches:
+      - feat/migration-reconciliation-tool
+    paths:
+      - "supabase/pending/*.sql"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: prepare-migration-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SUPABASE_TELEMETRY_DISABLED: "1"
+
+    steps:
+      - name: Checkout development branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Supabase CLI
+        uses: supabase/setup-cli@a1276fd65f4952bf4b4559c800a95b3acb0b5bb3 # pinned action commit
+        with:
+          version: 3.6.0
+
+      - name: Validate pending SQL input
+        id: pending
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -f supabase/.temp/project-ref ]; then
+            echo "Refusing to run: this workflow must never be linked to a remote Supabase project."
+            exit 1
+          fi
+
+          shopt -s nullglob
+          files=(supabase/pending/*.sql)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "has_pending=false" >> "$GITHUB_OUTPUT"
+            echo "No pending SQL file remains; nothing to generate."
+            exit 0
+          fi
+          if [ "${#files[@]}" -ne 1 ]; then
+            echo "Exactly one pending SQL file is allowed per run."
+            exit 1
+          fi
+
+          pending_file="${files[0]}"
+          migration_name="$(basename "$pending_file" .sql)"
+          if [[ ! "$migration_name" =~ ^[a-z][a-z0-9_]{2,}$ ]]; then
+            echo "Migration name must be snake_case and start with a lowercase letter."
+            exit 1
+          fi
+          if compgen -G "supabase/migrations/*_${migration_name}.sql" > /dev/null; then
+            echo "A migration with this name already exists."
+            exit 1
+          fi
+
+          echo "has_pending=true" >> "$GITHUB_OUTPUT"
+          echo "PENDING_FILE=$pending_file" >> "$GITHUB_ENV"
+          echo "MIGRATION_NAME=$migration_name" >> "$GITHUB_ENV"
+
+      - name: Generate timestamped migration with Supabase CLI
+        if: steps.pending.outputs.has_pending == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          supabase migration new "$MIGRATION_NAME"
+          generated_file="$(find supabase/migrations -maxdepth 1 -type f -name "*_${MIGRATION_NAME}.sql" -print -quit)"
+          if [ -z "$generated_file" ]; then
+            echo "Supabase CLI did not create the expected migration file."
+            exit 1
+          fi
+          cp "$PENDING_FILE" "$generated_file"
+          echo "GENERATED_FILE=$generated_file" >> "$GITHUB_ENV"
+          echo "Generated $generated_file"
+
+      - name: Start isolated local Supabase
+        if: steps.pending.outputs.has_pending == 'true'
+        run: supabase start
+
+      - name: Rebuild local database from all migrations
+        if: steps.pending.outputs.has_pending == 'true'
+        run: supabase db reset
+
+      - name: Test migration reconciler
+        if: steps.pending.outputs.has_pending == 'true'
+        run: node --test scripts/reconcile-migrations.test.mjs
+
+      - name: Run database tests
+        if: steps.pending.outputs.has_pending == 'true'
+        run: supabase test db
+
+      - name: Lint database schema
+        if: steps.pending.outputs.has_pending == 'true'
+        run: supabase db lint --level error --schema public
+
+      - name: Commit generated migration only after tests pass
+        if: steps.pending.outputs.has_pending == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm "$PENDING_FILE"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$GENERATED_FILE" "$PENDING_FILE"
+          git commit -m "chore(db): generate $MIGRATION_NAME migration with Supabase CLI"
+          git push origin "$GITHUB_REF_NAME"
+
+      - name: Stop isolated local Supabase
+        if: always() && steps.pending.outputs.has_pending == 'true'
+        run: supabase stop --no-backup || true
