@@ -1,6 +1,7 @@
 -- Allow public access to a media object only while an active publication snapshot references it.
 -- Keep both buckets private by default; this policy does not make either bucket public.
 -- Legacy working-table policies remain until the public-route cutover is verified.
+-- The additive policy is safe to deploy before route activation.
 
 CREATE POLICY "public reads media referenced by active publication snapshots"
   ON storage.objects
