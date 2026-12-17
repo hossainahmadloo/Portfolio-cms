@@ -374,3 +374,44 @@ All document changes are on the development branch. No merge, Production migrati
 - `cfb2b75`: recorded the scheduled-publishing database finding in the audit plan.
 - `0425483`: added scheduled publication to the Phase 1 hardening sequence.
 - No application code, schema, data, Storage objects, policies, Auth settings or deployments were changed by these commits. Production remains untouched.
+
+
+## Migration history recovery completed — 2026-12-17
+
+### Authoritative source recovered
+- Read-only inspection confirmed that `supabase_migrations.schema_migrations` stores the complete SQL text in its `statements` array, in addition to version and name.
+- All 10 applied migration statements were recovered from this column.
+- The previous three repository SQL files were mapped to their actual database versions. Two were byte-for-byte identical; the third had the same executable SQL after removing explanatory comments.
+- All 10 migrations now exist in `supabase/migrations/` with the exact 14-digit versions from the database history.
+- Direct comparison confirms 10/10 SQL bodies match the database statements; eight files differ only by a final newline.
+- The three old 12-digit filenames were removed and replaced by the corresponding 14-digit names. Seven missing historical files were restored from the database's stored SQL, not reconstructed from schema guesses.
+- Supabase's live migration history was not changed and no SQL was executed or replayed.
+
+### Current reconciliation status
+- History rows: 10.
+- Repository migration files: 10.
+- Exact version matches: 10.
+- Unmatched history rows/files: 0.
+- Duplicate versions: 0.
+- The reconciler CLI and its test suite have not yet been executed on a checked-out repository in this session. Direct source-to-file comparison is verified; CLI/CI execution remains pending.
+
+### Remaining database drift
+- The original `create_kv_table_9cc30208` migration creates one `key text_pattern_ops` index.
+- Live schema contains three indexes with that same definition; two are not explained by migration history.
+- The table has zero rows, no application-code reference was found in the repository, and `pg_stat_user_indexes` currently reports zero scans. The statistics reset timestamp is null and external/platform ownership is not established, so this is not sufficient evidence to drop them.
+- No index or table was removed. Finding is tracked as A-17 / H-12 for ownership review.
+
+### Repeatable database creation
+- Historical migration files are now a complete versioned baseline.
+- New migrations must be created with `supabase migration new <name>` (14-digit CLI timestamp).
+- Next gate: run a clean `supabase db reset` inside an ephemeral GitHub Actions Supabase stack, then assert expected tables, constraints, policies, Storage buckets and scheduled job state.
+- The workflow must never link to the shared Production database or run a linked reset. No remote branch or paid Supabase environment was created.
+
+### Commits for migration recovery
+- `f15faa4`: restored the exact 10 historical migration files and removed the three incorrect 12-digit filenames.
+- `2f31eae` and `9098466`: updated the migration reconciliation report with exact source evidence.
+- `2812d0e`: documented the 14-digit Supabase migration filename standard.
+- `b2aaa60`: synchronized Content Modeling with the recovered migration state.
+- `1fc0958`: resolved A-09 history/source alignment and added the duplicate-index finding A-17.
+- `94bc0c5`: updated Phase 1 plan; clean bootstrap remains the gate.
+- No database schema, data rows, Storage objects, policies, Auth settings or deployments changed. Production remains untouched.
