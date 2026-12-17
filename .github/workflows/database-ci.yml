@@ -36,6 +36,12 @@ jobs:
       - name: Verify CLI version
         run: supabase --version
 
+      - name: Test migration reconciliation utility
+        run: node --test scripts/reconcile-migrations.test.mjs
+
+      - name: Verify migration reconciler CLI
+        run: node scripts/reconcile-migrations.mjs --help
+
       - name: Guard against remote project linking
         run: |
           if [ -f supabase/.temp/project-ref ]; then
