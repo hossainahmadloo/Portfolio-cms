@@ -1,7 +1,7 @@
 # Implementation status — Portfolio CMS
 
 **Reference documents:** content-modeling-v1.2-fa.md and prd-v1.2-fa-single-language.md (Project source files, 2026-12-09).
-**Implementation branch:** feat/custom-cms-mvp
+**Implementation branch:** feat/streamlined-content-creation
 **Database:** Supabase project portfolio
 **Hosting:** Vercel project portfolio-cms
 
@@ -22,44 +22,258 @@
 - See `docs/content-workflows-architecture.md` for the decision and route map; `docs/prd-v1.2-fa-workflow-addendum.md` and `docs/content-modeling-v1.2-workflow-addendum.md` record the corresponding PRD and data-model deltas.
 - `docs/rag-content-indexing-addendum.md` records the required retrieval/indexing impact. No live RAG ingestion pipeline was verified or changed.
 
-## Implemented in the current branch
+## Implemented baseline (code exists; end-to-end verification is incomplete)
 - Core tables: contents, sections, blocks, templates, template versions, template section definitions, revisions, taxonomies, relations, media assets, content-media references and site settings.
-- Seeded 4 template types, 4 initial versions, 37 section definitions and 7 portfolio categories.
-- RLS policies on all CMS tables. Public read access is restricted to published, non-deleted content; admin writes require app_metadata.role = admin.
+- Seeded template types and section definitions.
 - Admin login/logout and protected admin routes.
-- Content dashboard with separate Case Study and Article entry points; dedicated lists are available for both types.
-- Content create/edit/soft-delete and states Draft, Review, Scheduled, Published and Archived. Case Study and Article now have separate create and edit routes.
+- Content create/edit/soft-delete and lifecycle states.
+- Case Study and Article have separate list/create/edit routes.
 - Template selection and initial section creation from template definitions.
-- Section and block create/edit/delete, JSON payloads and manual ordering.
-- Draft preview, public rendering for published content, SEO fields.
-- Revision snapshots, history view, latest two snapshots and restore action.
-- Taxonomy management, content relations and reusable media attachments.
-- Supabase Storage upload, media search and guarded deletion. The bucket is private; anonymous reads are allowed only for media linked to published content and are delivered through short-lived signed URLs.
-- Supabase pg_cron publishes due scheduled records once per minute.
+- Section create/edit/delete.
+- Block create/delete only. Existing blocks are not editable or reorderable in the current editor.
+- Draft preview and public rendering both use the same `ContentRenderer`; route-level authorization and data access remain separate.
+- Revision snapshots/history/restore exist, but restore is not transactional and does not preserve section IDs.
+- Taxonomy management, content relations and reusable media attachments exist.
+- Media upload currently supports JPEG, PNG, WebP, SVG and PDF, with a 20 MB limit. The Supabase bucket is private and uses signed URLs for public content delivery.
+- Supabase pg_cron job exists for scheduled publishing.
 
 ## Important implementation gaps (not yet production-complete)
 - Rich text toolbar and Medium-like editing experience (headings, bold/italic, inline links, image captions, embed authoring); the current article editor still relies on the generic JSON block editor.
+- The current section editor exposes raw JSON; normal authoring must not require JSON.
+- Existing blocks cannot be edited or reordered.
 - Drag-and-drop section/block ordering; current ordering is numeric.
 - Autosave with debounce and clear save state.
 - Dedicated template version management UI and controlled version migration workflow.
-- Strong transactional restore (current restore action is multi-step and should be moved into a database transaction/RPC).
-- Dedicated Case Study and Article editor fields (role, team, duration, industry, evidence summary; author, reading time, featured flag) and complete public renderers for every block type.
-- Full media preview, metadata editing, organization and gallery authoring.
+- Strong transactional restore; current restore action is a multi-step sequence.
+- Revision insertion errors are not checked by the current revision helper.
+- Dedicated Case Study and Article metadata fields defined by the canonical Content Modeling document.
+- Full media preview, contextual metadata editing, organization and gallery authoring.
+- Separate video authoring is not supported by the current storage bucket or uploader.
 - Automated tests for RLS, authorization, content lifecycle, migrations, scheduled publishing, restore and public rendering.
-- Synchronize the canonical PRD and Content Modeling documents with the approved two-path workflow decision and keep their target requirements separate from verified implementation.
+- Public preview and public renderer need a shared rendering implementation to prevent visual/semantic drift.
 
-## Validation performed
-- Supabase migration initial_portfolio_cms applied successfully.
-- Confirmed 13 CMS tables exist.
-- Confirmed seed counts: 4 templates, 4 template versions, 37 section definitions, 7 taxonomies.
-- Confirmed active Supabase pg_cron job portfolio-cms-publish-due with schedule * * * * *.
-- Confirmed private storage bucket and policies for admin access plus published-content-linked public reads.
-- Vercel production build passed on an earlier commit in this branch. The latest commit must pass a fresh build before this implementation is considered validated.
+## Live audit — 2026-12-15
+
+The following findings were verified by reading the current branch source and querying the live Supabase schema. These are findings, not claims that fixes have been deployed.
+
+### Database and existing data
+- Live schema confirms the current `content_blocks.block_type` CHECK constraint allows only: PARAGRAPH, HEADING, IMAGE, IMAGE_CAPTION, QUOTE, BULLET_LIST, NUMBERED_LIST, CODE_BLOCK, LINK, VIDEO_EMBED, DIVIDER and CALLOUT. `IMAGE_SLIDESHOW` is not currently allowed.
+- Live row counts at audit time: 4 contents, 14 content_sections, 0 content_blocks, 7 content_revisions, 1 media_assets row and 0 content_media rows. There are no published content records at audit time.
+- Because `content_blocks` is empty, real legacy block payload compatibility cannot be proven from production data. Any synthetic legacy test must be labelled as simulated.
+- Existing section payloads include mostly empty objects and one `{ "text": ... }` value; this is insufficient to represent a broad legacy payload corpus.
+- The live `portfolio-media` bucket is private, has a 20 MB file-size limit and permits JPEG, PNG, WebP, SVG and PDF only. Direct video upload is not supported.
+- The live `media_assets` table stores shared `alt_text` and `caption` on the asset row; it does not currently provide a first-class per-usage/per-slideshow-item metadata structure.
+
+### Confirmed implementation defects
+1. **Media RLS drift — resolved:** the live policy was corrected on 2026-12-15. It now correlates `content_media.media_id` with `media_assets.id` and limits access to non-deleted media linked to published, non-deleted content. The private Storage bucket and its object-level policy remain in place.
+2. **Restore is non-transactional:** `restoreRevision` updates the content row, deletes all sections, then recreates sections and blocks through separate requests. A failure mid-operation can leave a partially restored content tree. It also generates new section and block IDs, so identity is not preserved.
+3. **Revision errors are ignored:** `recordRevision` does not inspect the result of the insert into `content_revisions`; the content save can proceed without a verified snapshot.
+4. **Renderer parity — code path aligned; runtime verification pending:** both routes query visible ordered sections/blocks and pass them with resolved media into the same `ContentRenderer`. Browser-level visual comparison remains outstanding because the preview is protected and there is no published content fixture.
+5. **Incomplete block authoring:** `app/admin/[id]/page.tsx` lists existing blocks with a delete action only. New blocks are inserted from a raw JSON textarea. No block edit/reorder UI is present.
+6. **No editor dependency:** `package.json` currently has Next.js 16.5.1, React 19.2.3 and Zod 4.1.12, but no rich-text editor package. No editor library should be assumed to exist.
+7. **Media policy consistency — partially verified:** the `media_assets` metadata policy has been corrected and re-read. The existing Storage object policy remains restrictive. Anonymous role simulation currently sees zero media assets, links and objects, as expected with no published content; positive signed-URL access still needs a published fixture.
+
+### Test environment and validation boundary
+- Docker Desktop / local Supabase are not installed in the user's environment at this time.
+- No paid Supabase development branch will be created.
+- The user explicitly requested correction of media access. The narrowly scoped RLS policy repair was applied; no content rows, media binaries or content links were changed.
+- The repository currently exposes `build`, `lint` and `typecheck` scripts, but no test script is defined in `package.json`.
+- A successful Vercel build proves compilation/build only. It does not prove authenticated CMS behavior, RLS behavior, storage delivery, revision recovery or content rendering.
+- Since no local database runtime is available, migration rollback, transactional failure simulation and full integration tests remain unverified.
+
+## Next implementation sequence
+1. **Applied and verified:** `repair_public_media_asset_rls` was applied to the live Supabase project and the resulting policy definition was re-read. Positive-path signed URL testing remains blocked by the absence of published content and media links.
+2. **Implemented, verification pending:** shared component `components/content-renderer.tsx` is now used by both the public content route and admin preview. It renders the currently supported legacy block types and resolves referenced media. Automated renderer tests and real legacy-payload tests are not yet present.
+3. Define and validate a versioned rich-text document format before selecting or adding an editor dependency.
+4. Implement block edit/insert/delete/reorder without exposing raw JSON in normal authoring.
+5. Design additive per-usage media metadata and slideshow item references while preserving existing media asset IDs and legacy IMAGE / VIDEO_EMBED payloads.
+6. Move revision restore into a transactional database function that preserves content, section and block identities where possible; verify revision insert errors.
+7. Update PRD, Content Modeling and RAG requirements alongside any approved data-structure change. RAG remains documentation-only until a real pipeline is implemented.
 
 ## Release gate
 Do not merge to main or call this production-ready until:
-1. Latest Vercel build passes.
-2. A single admin account is created and assigned app_metadata.role = admin.
+1. Latest Vercel build, lint and typecheck pass.
+2. A single admin account is created and assigned `app_metadata.role = admin`.
 3. End-to-end admin login, content CRUD, media upload, draft preview, publish, scheduled publish and restore are tested.
-4. RLS behavior is tested from both anonymous and authenticated non-admin contexts.
-5. Canonical PRD and Content Modeling documents are updated with verified implementation details.
+4. RLS behavior is tested from anonymous, authenticated non-admin and admin contexts.
+5. Shared renderer output is verified for representative legacy and new payload fixtures, and anonymous/admin media access is tested independently.
+6. Canonical PRD and Content Modeling documents are synchronized with verified implementation details.
+
+
+## Shared renderer implementation — 2026-12-15
+
+### Code changes committed to `feat/streamlined-content-creation`
+- Added `components/content-renderer.tsx` as the shared rendering component.
+- Added `lib/content-media.ts` to resolve existing `content_media` references and generate signed URLs for the private media bucket.
+- Replaced the public route renderer with the shared component.
+- Replaced the admin preview renderer with the same component.
+- Added shared responsive content styles to `app/globals.css`.
+- Preserved the existing database schema and legacy URL-based image payload fallback.
+- Existing `VIDEO_EMBED` values only embed recognized YouTube/Vimeo URLs; other accepted URLs render as links.
+
+### Scope and known limitations
+- The refactor aligns rendering logic and visual styles. The `media_assets` metadata policy has now been repaired. Positive-path media retrieval remains unverified because the live database has no published content or content-media links.
+- Live `content_blocks` currently has zero rows, so real legacy block data is unavailable for end-to-end regression tests.
+- No automated test suite exists in the repository yet.
+- Rich-text editing, slideshow data, contextual per-use media metadata, and new block types are not implemented by this change.
+- The preview and public routes still query their content independently; both now feed the same component, but route-level access and data availability remain governed by Supabase RLS.
+
+### Validation status
+- Source review completed after commits. The renderer helper formatting and media lookup typing were corrected in follow-up commits.
+- The first Vercel build exposed a TypeScript issue in the media helper; the helper was corrected. The subsequent deployment for `0eb0c81df7d46278acac3b15fd3e09cd258d2f04` reached `READY`, with successful compilation, TypeScript validation and static page generation. The latest media-error handling change also built successfully in deployment `dpl_3FtXJP7bA7PHHCq2vfSMYeM1DTx6` (`READY`).
+- No browser-based visual comparison, real block payload regression test, or anonymous-vs-admin media integration test has been completed.
+
+
+## Media access repair and deployment verification — 2026-12-15
+
+### Verified deployment
+- The Vercel deployment for commit `0eb0c81df7d46278acac3b15fd3e09cd258d2f04` reached `READY`.
+- Build logs confirm Next.js compilation, TypeScript validation, static page generation and deployment completion. Build duration was approximately 53 seconds.
+- The earlier deployment for commit `365e2af437a4323bbe3d02d592c39a8250021a6b` was marked `CANCELED`; it is superseded by the later successful deployment containing that code fix.
+
+### Live media access repair
+- Confirmed the live `media_assets` public SELECT policy compared `content_media.media_id` to `contents.id`, which was an incorrect relationship.
+- Applied migration `repair_public_media_asset_rls` to Supabase project `cmqgbrzhgizpamzudyxr`.
+- Re-read the live policy after migration. It now correlates `content_media.media_id = media_assets.id`, requires `deleted_at IS NULL`, and limits public metadata access to assets linked to published, non-deleted content.
+- The `portfolio-media` bucket remains private. Existing Storage object SELECT policy already correlates the storage object path to a media asset linked to published content; it was not broadened.
+- No media binaries, content rows, links or existing content IDs were changed.
+
+### Current verification boundary
+- Current live counts: 3 active contents, 0 published contents, 1 active media asset, 0 content-media links and 0 content blocks.
+- Therefore the corrected RLS predicate is verified from the live policy definition, but a real anonymous signed-URL retrieval cannot be exercised until a published content record references a media asset.
+- The Vercel preview URL could not be inspected through the available unauthenticated browser fetch. Admin preview requires application/Vercel access; no Deployment Protection setting was weakened.
+- Public and admin preview routes both invoke the same `ContentRenderer` component in source. Visual/data parity is structurally aligned, but a browser-level screenshot comparison and media E2E test remain unverified.
+- `lib/content-media.ts` now fails explicitly and logs server-side if media reference lookup or signed-URL creation fails; it no longer silently returns an empty media list on query/signing errors.
+
+### Remaining verification tasks
+1. Create or use a non-production test content record with a linked media asset, publish it only in a safe test environment, and verify anonymous metadata lookup plus signed URL retrieval.
+2. Open the authenticated draft preview and compare its rendered DOM/screenshot with the public route using the same content fixture.
+3. Add automated tests for published/unpublished/deleted content media access and failed signed-URL generation.
+4. Do not treat the renderer as end-to-end verified until those tests pass.
+
+## Inline rich-text editor — 2026-12-15
+
+### Implemented on `feat/streamlined-content-creation`
+- Replaced the raw section JSON textarea and raw block JSON insertion form in the main editor route with an inline rich-text writing surface.
+- Added write/preview modes and toolbar actions for bold, italic, underline, highlight, inline link, inline code and clear formatting.
+- Added contextual insertion for paragraph, heading, subheading, semantic quote, bullet/numbered lists and divider.
+- Added section metadata controls (title, order, visibility) in the editor.
+- Added server-side allowlist sanitization for persisted rich HTML and render-time sanitization in the shared public/preview renderer.
+- Kept legacy blocks untouched and exposed them in a separate disclosure for transparency.
+
+### Remaining gaps — do not mark complete
+- Legacy blocks are not yet individually editable or reorderable in the new editor; the legacy list is currently read-only.
+- Image insertion/upload, image slideshow, per-image contextual metadata and separate video authoring are not implemented.
+- The current rich text is an interim section-level HTML payload. The canonical Content Modeling addendum still calls for a versioned structured document owned by `content_blocks`; this migration must be completed before expanding the editor further.
+- Autosave, robust selection preservation across all browsers, keyboard/accessibility audit, automated tests and full editor-to-public visual verification remain open.
+- No local build/typecheck was run through the GitHub connector. Vercel deployment build is the next verification gate.
+
+## Legacy text editing follow-up — 2026-12-15
+
+- Fixed initial editor hydration to load legacy `content_data.text` and compose text-oriented legacy blocks in `sort_order` into the editable canvas when rich HTML does not yet exist.
+- Existing legacy block rows are retained; saving does not delete them.
+- Shared renderer now suppresses duplicated text-oriented legacy blocks when a rich HTML payload exists, while continuing to render image/image-caption/video records.
+- Live database currently has zero `content_blocks` rows. Compatibility code is present, but the populated legacy-block end-to-end path has not been exercised with a real fixture.
+- Latest code commit before documentation update: `f6fd78e9ee04899d0991fa4da769833d4e49b9fd`; Vercel Preview build must reach READY before this follow-up is considered deployed.
+
+## CMS interaction and section media update — 2026-12-15
+
+### Implemented in current branch
+- Added global loading indicators for primary form submissions and primary internal navigation links.
+- Added bottom-right success/error toast feedback with dismissal.
+- Collapsed optional section creation behind “＋ افزودن سکشن”.
+- Main content metadata save now publishes the complete content and redirects to its public URL. Initial content creation still starts as DRAFT.
+- Added section-scoped media panel with existing media-library selection, role, order, per-use alt/caption/description, video URL, and gallery grid/slideshow choice.
+- Added additive Supabase table `content_section_media` and RLS policies.
+- Extended public media metadata and Storage object SELECT policies to allow media referenced by visible sections of published, non-deleted content; old content_media access remains supported.
+- Shared renderer resolves and displays section images, gallery images and supported video embeds.
+
+### Known limitations / verification gates
+- Media upload occurs in Media Library, then the asset is selected in the section; direct upload inside the section editor is not yet available.
+- Section media is positioned as a separate media group after the section's rich-text content, not inline at a caret position within text.
+- Gallery slideshow currently uses horizontal scroll with scroll snapping; no timed autoplay or dedicated slide controls.
+- Existing old global media links in `content_media` remain unchanged and continue to render as attachments/cover according to their usage type.
+- The live DB migration is applied, but build, authenticated workflow, public signed URL access, and visual parity still need verification.
+- Publishing on main metadata save is intentionally automatic per product request; the publication status selector is currently overridden by this workflow and should be removed or relabelled in a follow-up UX pass.
+
+### Section media metadata refinement
+- Added edit controls for each attached section media reference: alt text, caption, description and sort order.
+- Gallery display mode is configurable as grid or horizontal scroll-snap slideshow.
+- Uploading remains a two-step flow through the Media Library; the section editor provides a direct navigation link to it.
+- Latest source changes include automatic publish-on-main-save, global toast/loading feedback, section media associations, contextual metadata editing and renderer support.
+- Vercel build verification is blocked at present: the latest available deployment log reports syntax errors that have since been corrected in later commits. A new Vercel deployment API request was rejected because the team's free daily API deployment limit (>100) has been reached, with retry available after 24 hours. The corrected latest commit has not yet been built or deployed. Do not use the preview URL as proof of these changes until a new build reaches READY.
+
+
+## Article sample content seed — 2026-12-16
+
+- Four Persian sample Articles were inserted into the live Supabase content store using the active Article template version and its existing required rich-text body section.
+- The records are intentionally DRAFT, with published_at = NULL; no sample copy is publicly published.
+- The samples cover calibrated trust in AI, the changing Product Designer role, UX for varied attention patterns, and Product Sense/problem framing.
+- These are illustrative editorial drafts based on themes discussed in the portfolio project. They are not confirmed final articles written or approved by the owner.
+- No schema migration, new block type or RAG ingestion was performed. Existing content IDs/slugs are stable and should be preserved.
+- The public homepage currently queries PUBLISHED content only, so these drafts do not populate its public Article cards. Use the authenticated CMS editor/private preview to review them. A preview-only public showcase would require a separate safe data-access design; do not bypass RLS or expose drafts through anonymous queries.
+
+
+## Contextual media authoring — implementation update 2026-12-16
+
+### Changes committed to `feat/streamlined-content-creation`
+- Created a private `portfolio-media-preview` Storage bucket with a 50 MiB object limit and an explicit image/video/PDF MIME allowlist. Existing `portfolio-media` bucket configuration was not changed.
+- Added admin-only Storage object policies for the Preview bucket and a public-read policy scoped to media referenced by published, non-deleted content.
+- Extended the `content_section_media` role constraint with `ATTACHMENT` for uploaded video assets, distinguished by MIME type.
+- Added a contextual TUS uploader for section writing areas and cover images; added resumable uploads, progress, retry behavior and per-file 50 MiB client validation.
+- Updated the Media Library uploader to use the Preview bucket and the same 50 MiB allowlist.
+- Media resolution now reads each asset's `bucket_id`, preserving legacy assets in `portfolio-media`.
+- Added cover image resolution to homepage Article and Case Study cards.
+- Added native MP4/WebM video rendering to section content.
+- Removed the section-level Media Library selection panel from the main writing flow. Existing legacy media associations remain in the database and renderer.
+- Section editors now use collapsible disclosures, reopen the last saved section, and expose a one-click “افزودن سکشن” action that creates a rich-text section.
+- Added contextual uploader, cover card and section disclosure styles.
+
+### Verification still required
+- No local npm install, typecheck, lint or browser E2E test has yet been run after these commits. The repository uses `tus-js-client`; Vercel Preview build is required to verify package resolution and TypeScript compatibility.
+- Verify authenticated admin upload, interrupted-upload resume, MIME rejection, 50 MiB boundary, cover replacement, section image slideshow, MP4/WebM playback and PDF attachment.
+- Verify anonymous signed URL delivery only for published content and deny access to draft media.
+- Confirm the exact Preview deployment reaches READY before sharing it as a usable implementation.
+- The Preview bucket is in the same Supabase project as the existing production database; only its Storage bucket and associated policies are isolated. The database itself is not a separate Supabase branch. Do not treat this as full environment isolation.
+- The older `content_media` advanced attachment form remains available for legacy/manual associations. The primary cover workflow is the contextual uploader.
+- PRD and Content Modeling addenda record this change. RAG indexing semantics did not change; no RAG ingestion was performed.
+
+
+### Database-scope correction — 2026-12-16
+- The Preview Storage bucket and its object policies are separate from the existing `portfolio-media` bucket.
+- A temporary additive role constraint was reverted. The live `content_section_media` role constraint is back to its original allowed values; video uploads reuse `ATTACHMENT` and are rendered by MIME type.
+- No content rows, existing media objects, IDs or production bucket settings were changed by the media workflow implementation.
+- The Preview bucket remains in the same Supabase project, so the database itself is shared; this is not full environment isolation.
+
+
+## Latest Preview build verification — 2026-12-16
+
+- Preview deployment for commit `0944fa372f34d9ce0bc1c14e45b52a9e8e18e2dd` reached `READY`.
+- Preview URL: https://portfolio-qyct1daua-ahmadloo.vercel.app
+- Vercel build log confirms dependency installation, Next.js compilation, TypeScript completion, static page generation and deployment completion.
+- This is a Preview deployment only. No Production deployment or Production alias promotion was performed.
+- Lint and authenticated browser end-to-end workflows were not run. Upload progress/resume, actual 50 MiB boundary, cover replacement, slideshow ordering, video playback and anonymous-vs-admin Storage access still require runtime verification.
+- The branch build passing does not establish those behaviors as fully tested.
+
+
+## MIME-aware image attachment rendering — 2026-12-16
+
+### Implemented on `feat/streamlined-content-creation`
+- Corrected the shared `components/content-renderer.tsx` attachment branches.
+- Section-level `ATTACHMENT` assets with MIME `image/*` now render through the shared image figure component rather than a text link.
+- Content-level non-cover image attachments now render inline as images as well.
+- MIME checks are case-insensitive.
+- Video attachments continue to use the native `video` element; PDFs and other non-image/non-video attachments remain links.
+- No database schema, storage bucket, storage policy, media asset, association, content ID or RAG behavior was changed.
+
+### Validation status
+- GitHub source update committed; build, typecheck, lint and browser verification are pending until the new Preview deployment is available.
+- Do not describe the fix as error-free or fully verified until deployment build and a browser check of the affected content URL pass.
+
+
+### Preview build result for MIME-aware attachment fix — 2026-12-16
+- Preview deployment `dpl_GKnHBHSCS5RevLgLzj172oKs44Wa` reached `READY` for branch `feat/streamlined-content-creation`, commit `352817406823268b988fa3c0119cb5aac96a0127`.
+- Deployment URL: https://portfolio-klti6tobc-ahmadloo.vercel.app
+- Vercel build logs confirm dependency installation, successful Next.js compilation, TypeScript completion, static page generation and deployment completion.
+- No Production target or alias promotion was used.
+- The exact content route could not be inspected with the available unauthenticated web fetch. Therefore the specific stored image has not yet been confirmed in a real browser session. Lint and browser E2E are also not verified. Do not mark the issue fully closed until the affected content is opened in a browser and the inline image is visually confirmed.
